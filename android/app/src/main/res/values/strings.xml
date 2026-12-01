@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Sojourner</string>
+    <string name="grant_title">Sojourner needs file access</string>
+    <string name="grant_body">Allow access to manage all files so Sojourner can browse and copy files on this device.</string>
+    <string name="grant_button">Grant file access</string>
+</resources>
