@@ -9,6 +9,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 AAPT2="${AAPT2:-$ROOT/tools/aapt2}"
 R8JAR="${R8JAR:-$ROOT/tools/r8.jar}"
 ANDROID_JAR="${ANDROID_JAR:-/opt/android-sdk/platforms/android-35/android.jar}"
+LIB_DIR="$ROOT/libs"
 KS="$ROOT/aetherix-explorer.keystore"
 KS_PASS="aetherix"
 KS_ALIAS="aetherix"
@@ -17,6 +18,9 @@ KS_ALIAS="aetherix"
 [ -x "$AAPT2" ] || { echo "aapt2 not executable: $AAPT2" >&2; exit 1; }
 [ -f "$R8JAR" ] || { echo "r8.jar missing: $R8JAR" >&2; exit 1; }
 [ -f "$ANDROID_JAR" ] || { echo "android.jar missing: $ANDROID_JAR" >&2; exit 1; }
+[ -d "$LIB_DIR" ] || { echo "libs directory missing: $LIB_DIR" >&2; exit 1; }
+LIB_CP="$(find "$LIB_DIR" -name '*.jar' -print | tr '\n' ':')"
+[ -n "$LIB_CP" ] || { echo "no jars found in $LIB_DIR" >&2; exit 1; }
 
 CODE="$(grep '^versionCode=' "$ROOT/next-version.properties" | cut -d= -f2)"
 NAME="$(grep '^versionName=' "$ROOT/next-version.properties" | cut -d= -f2)"
@@ -65,12 +69,12 @@ echo "[2/6] aapt2 link + R.java"
 echo "[3/6] javac"
 find "$APP/java" "$OUT/gen" -name '*.java' > "$OUT/sources.txt"
 javac -source 8 -target 8 -encoding UTF-8 -Xlint:-options \
-  -cp "$ANDROID_JAR" -d "$OUT/classes" @"$OUT/sources.txt"
+  -cp "$ANDROID_JAR:$LIB_CP" -d "$OUT/classes" @"$OUT/sources.txt"
 
 echo "[4/6] D8 dex"
 java -cp "$R8JAR" com.android.tools.r8.D8 \
   --lib "$ANDROID_JAR" --min-api 26 --output "$OUT/dex" \
-  $(find "$OUT/classes" -name '*.class')
+  $(find "$OUT/classes" -name '*.class') $(find "$LIB_DIR" -name '*.jar')
 
 echo "[5/6] package + keystore"
 cp "$OUT/base.apk" "$OUT/unsigned.apk"
@@ -96,8 +100,8 @@ sha256sum "$APK"
 
 SOURCE="$OUT/Aetherix-Explorer-${TAG}-source.tar.gz"
 tar -czf "$SOURCE" \
-  --exclude='./build' --exclude='./.superpowers' --exclude='*.apk' \
-  --exclude='*.keystore' \
+  --exclude='./build' --exclude='./.superpowers' --exclude='./.git' \
+  --exclude='*.apk' --exclude='*.keystore' \
   -C "$ROOT" .
 echo "Source: $SOURCE"
 sha256sum "$SOURCE"

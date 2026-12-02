@@ -1,5 +1,77 @@
 # Changelog
 
+## v1.5.0+9 — 2026-12-02
+
+- Replaced SAF-only removable storage with direct volume discovery through
+  `getExternalFilesDirs()` and `StorageManager.getStorageVolumes()`, covering SD
+  cards and USB OTG when All-files access is granted.
+- Kept a SAF document-tree fallback, preferring a removable-volume-targeted
+  `createOpenDocumentTreeIntent()` where available.
+- Added Settings rows for All-files (direct) access and SAF removable grant status.
+- Added a pure removable-root path helper with JVM tests.
+- Hardened audit checks against hardcoded volume UUID paths and raw `/storage`
+  scans; restored historical v1.4/v1.4.1 release pins.
+
+## v1.4.1+8 — 2026-12-01
+
+- Fixed removable SD grant flow: Android rejects the card root, so Sojourner now
+  instructs the user to create/select a subfolder and rejects root tree URIs.
+- Added single-file GZ/BZ2/XZ decompression.
+- Deleted temporary files created when opening archives from SAF storage.
+- Added Overwrite/Skip/Cancel choice for archive extraction conflicts.
+
+## v1.4.0+7 — 2026-12-01
+
+- Added real removable SD card access through a persisted SAF document tree,
+  with browsing, file copy in/out, delete, and Settings grant/clear controls.
+- Added long-press multi-select with bulk Copy, Move, Delete, Share, Select all,
+  and Archive actions.
+- Added archive browsing and extraction for ZIP, TAR, GZ, BZ2, XZ, and RAR.
+- Added archive creation for ZIP, TAR, and TAR.GZ.
+- Added pure-Java archive libraries with license notices and no native code.
+- Added traversal, symlink, entry-count, uncompressed-size, and ratio limits.
+
+## v1.2.3+6 — 2026-12-01
+
+- Added a Sort button next to Refresh with nine modes: No Sort, Name ▲/▼,
+  Size ▲/▼, Date ▲/▼, and Type ▲/▼.
+- Sort selection applies immediately, persists, and works in List, Grid, and
+  Trash views.
+
+## v1.2.2+5 — 2026-12-01
+
+- Fixed breadcrumb order: root→current chips with the view scrolled right, so
+  the current folder is on the right and ancestors are revealed by scrolling
+  left.
+- Fixed Settings button layout: horizontal rows and standalone full-width
+  buttons now have proper spacing; Hidden, Clear clipboard, permission, and log
+  buttons are visible.
+- Fixed file viewing by removing the resolver pre-check and handling
+  `ActivityNotFoundException` around `startActivity()`.
+- Added Save, Share, and Copy actions for the activity log alongside Clear.
+
+## v1.2.1+4 — 2026-12-01
+
+- Settings clipboard viewer now shows item type in addition to name and source.
+- Fresh launcher starts reset the Settings pane state, while theme/view-mode
+  recreate still restores it.
+
+## v1.2.0+3 — 2026-12-01
+
+- Reversed breadcrumbs into compact text-fitting chips; current folder is
+  anchored at the left and ancestors are revealed by scrolling right.
+- Added Settings rail item with three themes (Teal default, Purple, Amber),
+  List/Grid view switching, hidden-files toggle, permission status, clipboard
+  viewer/clear, and activity-log view/clear.
+- MainStorage now resolves through `Environment.getExternalStorageDirectory()`
+  instead of a hardcoded path.
+- Added in-app activity log with named user/app/system events and errors; no
+  key logging, no key content, no file contents.
+- Clipboard remains in-app only and is consumed after a successful paste.
+- Added Grid view with framework-generated thumbnails and a bounded cache.
+- Added versioned source/APK release pairing and excluded git metadata from
+  source archives.
+
 ## v1.1.0+2 — 2026-12-01
 
 - Renamed the user-visible app from Wayfarer to Sojourner; package remains

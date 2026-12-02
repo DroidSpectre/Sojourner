@@ -3,7 +3,7 @@
 A standalone, local-only Android file explorer.
 
 Package: `com.aetherix.explorer`  
-Version: `1.1.0` (`versionCode=2`, release `v1.1.0+2`)
+Version: `1.5.0` (`versionCode=9`, release `v1.5.0+9`)
 
 Sojourner is a focused file manager for this device. It was ported from the
 stable LatchKey file explorer and keeps the single-pane layout, local locations,
@@ -12,17 +12,41 @@ It has no LAN, Bluetooth, pairing, HTTP server, or cloud features.
 
 ## Features
 
-- Rail locations: SDCARD/removable storage, MainStorage, Downloads, Images, and
-  Recycle Bin.
-- Full-height scrollable browser with Home, Back, Up, Forward, and Refresh.
-- Breadcrumbs probe listability; folders that cannot be opened are red and
-  disabled.
+- Rail locations: removable SDCard volumes (direct or SAF fallback),
+  MainStorage, Downloads, Images, Recycle Bin, opened archives, and Settings.
+- Removable roots come from public Android storage APIs; SD cards and USB OTG
+  devices open directly when All-files access is granted. A SAF document-tree
+  grant remains the fallback when direct access is unavailable.
+- Settings shows All-files (direct) access and the SAF removable grant status.
+- MainStorage resolves through the device's shared-storage root with no
+  hardcoded path.
+- Full-height scrollable browser with Home, Back, Up, Forward, Refresh, and a
+  Sort button offering No Sort, Name ▲/▼, Size ▲/▼, Date ▲/▼, and Type ▲/▼.
+- Breadcrumbs fit their labels and render root→current; the view starts
+  scrolled right so the current folder is on the right. Scrolling left reveals
+  ancestors hidden behind it. Unlistable folders are red and disabled.
+- Settings provides three themes (Teal default, Purple, Amber), List/Grid view
+  switching, hidden-files toggle, permission status, clipboard viewer/clear,
+  and activity-log view/clear.
 - Single tap selects a file or folder; Open or double-tap opens a folder or
   views a file with an installed Android app.
 - Copy and Paste between local locations, including recursive folder copy;
   cumulative progress shows bytes and file count.
 - Paste conflicts offer `Rename`, `Replace`, `Skip`, and `Cancel`.
-- Hidden files can be toggled on/off; the choice persists.
+- Clipboard is in-app only and one-shot: a successful paste consumes the copied
+  item; failed pastes leave it available.
+- Long-press multi-select supports bulk Copy, Move, Delete, Share, and Archive.
+- Grid view uses framework-generated thumbnails for images, videos, and APKs.
+- Archive viewer supports ZIP, TAR, GZ, BZ2, XZ, and RAR read/extract.
+- Archive creation supports ZIP, TAR, and TAR.GZ from selected items.
+- Archive safety rejects traversal, symlinks, over 10,000 entries, over 2 GiB
+  uncompressed, and compression ratios over 200:1.
+- 7z, document viewers, and WebView remain planned for a later revision.
+- Activity log records named user actions, app events, and errors. It never
+  records key presses, key contents, file contents, or credentials.
+- Settings can Save the activity log to Downloads, Share it through Android,
+  Copy it as text, or Clear it.
+- Hidden files can be toggled on/off in Settings; the choice persists.
 - Delete moves items to an app-owned Trash after confirmation. Recycle Bin
   offers Restore, Delete forever, and Empty Trash.
 - Oversized or cross-volume items warn that deletion is permanent.
@@ -41,8 +65,8 @@ to enable **Allow access to manage all files** in system settings. On Android
 Sojourner does not use root and cannot read another app's private data.
 
 Google Play restricts `MANAGE_EXTERNAL_STORAGE`; public distribution needs a
-file-manager justification and a release signing key. The v1.1 build uses a
-local debug keystore and is intended for manual install.
+file-manager justification and a release signing key. Builds use a local debug
+keystore and are intended for manual install.
 
 ## Trash
 
@@ -62,10 +86,10 @@ or unwritable index blocks all Trash operations.
 Release directory:
 
 ```text
-/sdcard/Download/Aetherix-Explorer/releases/v1.1.0+2/
+/sdcard/Download/Aetherix-Explorer/releases/v1.5.0+9/
 ```
 
-1. Tap `Aetherix-Explorer-v1.1.0+2.apk` and allow install from this source.
+1. Tap `Aetherix-Explorer-v1.5.0+9.apk` and allow install from this source.
 2. Open Sojourner.
 3. Tap **Grant file access**.
 4. On Android 11+, enable **Allow access to manage all files**. On older
@@ -94,7 +118,7 @@ archive excludes the debug keystore.
 
 ```sh
 bash tests/audit-port.sh final
-(cd /sdcard/Download/Aetherix-Explorer/releases/v1.1.0+2 && sha256sum -c SHA256SUMS)
+(cd /sdcard/Download/Aetherix-Explorer/releases/v1.5.0+9 && sha256sum -c SHA256SUMS)
 ```
 
 ## Documentation

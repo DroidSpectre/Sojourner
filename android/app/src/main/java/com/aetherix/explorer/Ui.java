@@ -23,6 +23,8 @@ final class Ui {
     static final int FAINT = Color.rgb(95, 112, 133);
     static final int TEAL = Color.rgb(45, 212, 191);
     static final int RED = Color.rgb(248, 113, 113);
+    static int ACCENT = TEAL;
+    static int ACCENT_DEEP = Color.rgb(13, 148, 136);
 
     static final int KIND_PRIMARY = 0;
     static final int KIND_SECONDARY = 1;
@@ -30,6 +32,13 @@ final class Ui {
     static final int KIND_MUTED = 3;
 
     private Ui() {
+    }
+
+    static void applyTheme(int theme) {
+        int value = ThemePalette.accent(theme);
+        int deep = ThemePalette.accentDeep(theme);
+        ACCENT = Color.rgb((value >> 16) & 0xFF, (value >> 8) & 0xFF, value & 0xFF);
+        ACCENT_DEEP = Color.rgb((deep >> 16) & 0xFF, (deep >> 8) & 0xFF, deep & 0xFF);
     }
 
     static int dp(Context context, float value) {

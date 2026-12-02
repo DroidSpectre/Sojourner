@@ -32,9 +32,11 @@ The source archive excludes `build/`, `.superpowers/`, `*.apk`, and
 
 ```sh
 bash tests/audit-port.sh final
+bash tests/audit-port.sh java
 /opt/android-sdk/build-tools/36.0.0/aapt2 dump badging \
-  build/nogradle/Aetherix-Explorer-v1.1.0+2.apk | rg 'package:'
-(cd /sdcard/Download/Aetherix-Explorer/releases/v1.1.0+2 && sha256sum -c SHA256SUMS)
+  build/nogradle/Aetherix-Explorer-v1.5.0+9.apk | rg 'package:'
+(cd /sdcard/Download/Aetherix-Explorer/releases/v1.5.0+9 && sha256sum -c SHA256SUMS)
+(cd /sdcard/Download/Aetherix-Explorer/releases/v1.4.1+8 && sha256sum -c /root/Aetherix-Explorer/.superpowers/sdd/2026-12-01-aetherix-explorer-v1.4/progress-v1.4.1-release.sha256)
 (cd /sdcard/Download/Aetherix-Explorer/releases/v1.0.0+1 && sha256sum -c /root/Aetherix-Explorer/.superpowers/sdd/2026-12-01-aetherix-explorer-v1.1/progress-v1-release.sha256)
 ```
 

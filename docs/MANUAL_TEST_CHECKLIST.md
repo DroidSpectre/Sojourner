@@ -1,6 +1,6 @@
 # Sojourner manual test checklist
 
-Use this on the installed `v1.1.0+2` APK.
+Use this on the installed `v1.5.0+9` APK.
 
 ## Access
 
@@ -14,7 +14,16 @@ Use this on the installed `v1.1.0+2` APK.
 ## Locations and navigation
 
 - [ ] Downloads is selected first.
-- [ ] SDCARD appears only if a removable volume is present and readable.
+- [ ] With All-files access, an `SDCard` item opens the removable volume directly,
+       without a SAF grant.
+- [ ] With an SD card or USB OTG attached, direct rail items list the mounted
+       removable volumes; no hardcoded volume path is needed.
+- [ ] Without direct access, the SDCard rail item offers the SAF grant flow.
+- [ ] The SAF grant targets the removable volume where supported; choosing the
+       card root is rejected and choosing a subfolder works.
+- [ ] After granting a document tree, the removable SD card contents appear.
+- [ ] Files copy from internal storage to SDCard and back through both backends.
+- [ ] Deleting from SDCard warns that deletion is permanent.
 - [ ] MainStorage, Downloads, Images, and Recycle Bin open.
 - [ ] Home, Back, Up, Forward, and Refresh work without redrawing the whole app.
 - [ ] Breadcrumbs work for openable folders.
@@ -32,6 +41,29 @@ Use this on the installed `v1.1.0+2` APK.
 - [ ] Hidden files are included in folder copies even when display is off.
 - [ ] Details shows location, path, selection, type, and clipboard.
 - [ ] New folder creates a folder in the current location.
+
+## Multi-select
+
+- [ ] Long press enters selection mode.
+- [ ] Tapping additional items toggles their selection.
+- [ ] Select all selects all listed files/folders.
+- [ ] Bulk Copy and Paste copies all selected items.
+- [ ] Bulk Move removes originals after a successful paste.
+- [ ] Bulk Delete confirms before deleting or trashing selected items.
+- [ ] Share opens the Android share sheet with all selected items.
+- [ ] Cancel clears the selection.
+
+## Archives
+
+- [ ] Opening a ZIP/TAR/GZ/BZ2/XZ/RAR file shows its entries in a virtual folder.
+- [ ] Folder entries inside an archive can be navigated with breadcrumbs.
+- [ ] Single-file GZ/BZ2/XZ archives expose one decompressed file.
+- [ ] Extract archive writes entries to the entered destination path.
+- [ ] Existing destination entries prompt Overwrite / Skip / Cancel.
+- [ ] Encrypted archives prompt for a password.
+- [ ] Traversal and unsupported symlink entries are rejected.
+- [ ] Create archive produces ZIP, TAR, and TAR.GZ files from selected items.
+- [ ] 7z and document viewers are not included in this revision.
 
 ## Copy and conflict choices
 
@@ -64,10 +96,58 @@ Use this on the installed `v1.1.0+2` APK.
 
 ## Release artifacts
 
-- [ ] `v1.1.0+2` release directory contains APK, source archive, `INSTALL.txt`,
+- [ ] `v1.5.0+9` release directory contains APK, source archive, `INSTALL.txt`,
       and `SHA256SUMS`.
 - [ ] `sha256sum -c SHA256SUMS` passes.
 - [ ] `v1.0.0+1` release directory is unchanged.
+
+## Sorting
+
+- [ ] Sort button is immediately to the right of Refresh.
+- [ ] Sort dialog lists No Sort, Name ▲/▼, Size ▲/▼, Date ▲/▼, and Type ▲/▼.
+- [ ] Current sort is checked when the dialog opens.
+- [ ] Selecting a mode applies it immediately; Cancel does not change it.
+- [ ] Sort works in both List and Grid views.
+- [ ] Sort applies to Trash entries.
+- [ ] Sort mode persists across app restarts.
+- [ ] No Sort preserves raw filesystem/index order.
+
+## Settings, themes, and view modes
+
+- [ ] Breadcrumbs show root→current and start scrolled right with the current
+      folder visible; scrolling left reveals ancestors.
+- [ ] Settings is the last rail item and opens the Settings pane.
+- [ ] Hidden, Clear clipboard, Open system permissions, Save activity log,
+      Share activity log, Copy activity log, and Clear activity log buttons are
+      visible and spaced.
+- [ ] Theme buttons show Teal, Purple, and Amber; Teal is default.
+- [ ] Selecting a theme persists across restart and recreates the UI.
+- [ ] List and Grid buttons persist; default is List.
+- [ ] Grid shows thumbnails for images/videos/APKs and generic icons otherwise.
+- [ ] Theme and view changes do not discard the current folder, active pane, or
+      pending clipboard.
+- [ ] Hidden files toggle lives only in Settings and persists.
+- [ ] Permission rows show current status; Open system permissions opens
+      system settings.
+- [ ] All-files access row shows granted when direct volumes are available; the
+      Removable SD card row shows whether the SAF grant exists.
+- [ ] Clearing the SAF grant removes the SAF fallback until it is granted again.
+
+## Activity log and clipboard
+
+- [ ] Activity log shows named actions such as navigation, copy, trash,
+      restore, view, theme, and hidden toggle.
+- [ ] No key presses, key contents, file contents, or credentials appear in the
+      log.
+- [ ] Save activity log writes `/sdcard/Download/Sojourner/activity-log-<timestamp>.txt`.
+- [ ] Share activity log opens the Android share sheet with the saved file.
+- [ ] Copy activity log places text in the device clipboard; the in-app file
+      clipboard is unchanged.
+- [ ] Clear activity log empties the log.
+- [ ] Copy sets one in-app clipboard item; Settings shows it.
+- [ ] A successful paste consumes the clipboard; a failed paste leaves it.
+- [ ] Clear clipboard empties it.
+- [ ] Android device clipboard is never read or modified.
 
 ## Compatibility
 

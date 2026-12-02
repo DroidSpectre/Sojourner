@@ -21,6 +21,8 @@ import android.widget.Toast;
 
 public class MainActivity extends Activity {
     private static final int REQ_STORAGE = 3107;
+    private static final String STATE_SETTINGS = "showSettings";
+    private static boolean loggedStart;
 
     private FrameLayout root;
     private View explorerView;
@@ -30,6 +32,18 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        int theme = getSharedPreferences("sojourner_prefs", 0)
+                .getInt("theme", ThemePalette.THEME_TEAL);
+        Ui.applyTheme(theme);
+        if (!loggedStart) {
+            loggedStart = true;
+            AppLogStore.log(this, "app", "start", "v1.2.1+4");
+        }
+        if (savedInstanceState != null) {
+            ExplorerState.showSettings = savedInstanceState.getBoolean(STATE_SETTINGS, false);
+        } else {
+            ExplorerState.showSettings = false;
+        }
         root = new FrameLayout(this);
         root.setBackgroundColor(Ui.BG);
         setContentView(root);
@@ -51,6 +65,12 @@ public class MainActivity extends Activity {
         }
     }
 
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putBoolean(STATE_SETTINGS, ExplorerState.showSettings);
+    }
+
     private boolean hasAllFilesAccess() {
         if (Build.VERSION.SDK_INT >= 30) {
             return Environment.isExternalStorageManager();
@@ -59,7 +79,7 @@ public class MainActivity extends Activity {
                 == PackageManager.PERMISSION_GRANTED;
     }
 
-    private void openAllFilesSettings() {
+    void openAllFilesSettings() {
         if (Build.VERSION.SDK_INT >= 30) {
             try {
                 Intent intent = new Intent(
@@ -120,7 +140,7 @@ public class MainActivity extends Activity {
         panel.addView(body);
 
         Button grant = Ui.button(this, getString(R.string.grant_button),
-                Ui.KIND_PRIMARY, Ui.TEAL, false);
+                Ui.KIND_PRIMARY, Ui.ACCENT, false);
         grant.setOnClickListener(new View.OnClickListener() {
             public void onClick(View view) {
                 openAllFilesSettings();
@@ -147,10 +167,26 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != SafTreeStore.REQUEST_SD || resultCode != RESULT_OK) return;
+        if (!SafTreeStore.store(this, data)) {
+            Toast.makeText(this,
+                    "Choose a folder inside the SD card, not the card root",
+                    Toast.LENGTH_LONG).show();
+            return;
+        }
+        explorerView = null;
+        if (hasAllFilesAccess()) showExplorer();
+    }
+
+    @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions,
                                            int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode != REQ_STORAGE) return;
+        AppLogStore.log(this, "permission", "result",
+                hasAllFilesAccess() ? "granted" : "denied");
         if (hasAllFilesAccess()) {
             showExplorer();
         } else {

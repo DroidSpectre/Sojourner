@@ -2,8 +2,14 @@ package com.aetherix.explorer;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.ActivityNotFoundException;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Environment;
 import android.view.View;
 import android.webkit.MimeTypeMap;
@@ -11,6 +17,8 @@ import android.view.ViewGroup;
 import android.widget.AdapterView;
 import android.widget.BaseAdapter;
 import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.GridView;
 import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -21,8 +29,17 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.io.RandomAccessFile;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Date;
+import java.util.Locale;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -33,6 +50,14 @@ import java.util.UUID;
 final class FilesPage {
     private static final int CHUNK = 256 * 1024;
     private static final long TRASH_LIMIT = 100 * 1024 * 1024;
+    private static final String[] SORT_LABELS = {
+            "No Sort", "Name ▲", "Name ▼", "Size ▲", "Size ▼",
+            "Date ▲", "Date ▼", "Type ▲", "Type ▼"
+    };
+    private static final String[] SORT_VALUES = {
+            "none", "name_asc", "name_desc", "size_asc", "size_desc",
+            "date_asc", "date_desc", "type_asc", "type_desc"
+    };
 
     private final Activity activity;
     private final List<Location> locations = new ArrayList<Location>();
@@ -40,32 +65,52 @@ final class FilesPage {
     private final Map<String, List<String>> forwards = new HashMap<String, List<String>>();
     private final Map<String, Boolean> accessCache = new HashMap<String, Boolean>();
     private final List<Entry> entries = new ArrayList<Entry>();
+    private final List<DataItem> currentItems = new ArrayList<DataItem>();
+    private final LocalDataStore localStore = new LocalDataStore();
 
     private LinearLayout rail;
+    private LinearLayout browserPane;
+    private View settingsPane;
+    private FrameLayout contentHost;
     private LinearLayout breadcrumbs;
+    private HorizontalScrollView crumbScroll;
     private TextView pathText;
     private TextView statusText;
     private TextView clipboardText;
     private ListView list;
     private EntryAdapter adapter;
+    private GridView grid;
+    private TileAdapter tileAdapter;
+    private ThumbnailCache thumbnails;
+    private String viewMode;
     private Button homeButton;
     private Button backButton;
     private Button upButton;
     private Button forwardButton;
     private Button refreshButton;
-    private Button hiddenButton;
+    private Button sortButton;
+    private String sortMode;
+    private DataItem archiveRoot;
+    private String archivePrefix;
     private boolean showHidden;
     private LinearLayout actions;
     private LinearLayout actions2;
     private LinearLayout trashActions;
     private LinearLayout trashActions2;
+    private LinearLayout archiveActions;
+    private LinearLayout archiveSelectionActions;
+    private LinearLayout selectionActions;
+    private LinearLayout selectionActions2;
+    private LinearLayout selectionActions3;
+    private boolean clipboardMove;
     private boolean trashIndexError;
     private Location current;
     private String selected;
     private String selectedType;
+    private final List<String> selectedIds = new ArrayList<String>();
+    private boolean selectionMode;
     private int lastClickPosition = -1;
     private long lastClickTime = 0L;
-    private Clipboard clipboard;
     private boolean busy;
     private long copyBytes;
     private long copyTotal;
@@ -79,6 +124,15 @@ final class FilesPage {
         this.activity = activity;
         this.showHidden = activity.getSharedPreferences("sojourner_prefs", 0)
                 .getBoolean("show_hidden", false);
+        this.viewMode = activity.getSharedPreferences("sojourner_prefs", 0)
+                .getString("view_mode", "list");
+        this.sortMode = activity.getSharedPreferences("sojourner_prefs", 0)
+                .getString("sort_mode", "name_asc");
+        SafDataStore initialSafStore = safStore();
+        if (initialSafStore != null) {
+            ArchiveService.register(DataRegistry.SAF, initialSafStore);
+        }
+        this.thumbnails = new ThumbnailCache(activity);
     }
 
     static View build(Activity activity) {
@@ -87,13 +141,26 @@ final class FilesPage {
 
     private View buildView() {
         loadLocations();
-        for (int i = 0; i < locations.size(); i++) {
-            if ("downloads".equals(locations.get(i).type)) {
-                current = locations.get(i);
-                break;
+        if (ExplorerState.currentLocationKey != null) {
+            for (int i = 0; i < locations.size(); i++) {
+                Location candidate = locations.get(i);
+                if (ExplorerState.currentLocationKey.equals(candidate.key())) {
+                    current = candidate;
+                    if (ExplorerState.currentPath != null) current.path = ExplorerState.currentPath;
+                    break;
+                }
+            }
+        }
+        if (current == null) {
+            for (int i = 0; i < locations.size(); i++) {
+                if ("downloads".equals(locations.get(i).type)) {
+                    current = locations.get(i);
+                    break;
+                }
             }
         }
         if (current == null && !locations.isEmpty()) current = locations.get(0);
+        saveExplorerState();
 
         LinearLayout root = new LinearLayout(activity);
         root.setOrientation(LinearLayout.HORIZONTAL);
@@ -113,20 +180,25 @@ final class FilesPage {
                 LinearLayout.LayoutParams.MATCH_PARENT));
         renderRail();
 
-        LinearLayout pane = new LinearLayout(activity);
-        pane.setOrientation(LinearLayout.VERTICAL);
-        int pad = Ui.dp(activity, 12);
-        pane.setPadding(pad, pad, pad, pad);
-        root.addView(pane, new LinearLayout.LayoutParams(0,
+        contentHost = new FrameLayout(activity);
+        root.addView(contentHost, new LinearLayout.LayoutParams(0,
                 LinearLayout.LayoutParams.MATCH_PARENT, 1f));
 
-        pane.addView(Ui.text(activity, "File explorer", 18f, Ui.TEXT, Ui.sansBold()));
+        browserPane = new LinearLayout(activity);
+        browserPane.setOrientation(LinearLayout.VERTICAL);
+        int pad = Ui.dp(activity, 12);
+        browserPane.setPadding(pad, pad, pad, pad);
+        contentHost.addView(browserPane, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+
+        browserPane.addView(Ui.text(activity, "File explorer", 18f, Ui.TEXT, Ui.sansBold()));
         TextView hint = Ui.text(activity, "Local storage on this device",
                 10f, Ui.MUTED, Ui.sans());
         hint.setSingleLine(true);
         hint.setEllipsize(android.text.TextUtils.TruncateAt.END);
         hint.setPadding(0, Ui.dp(activity, 1), 0, Ui.dp(activity, 6));
-        pane.addView(hint);
+        browserPane.addView(hint);
 
         LinearLayout tools = new LinearLayout(activity);
         tools.setOrientation(LinearLayout.HORIZONTAL);
@@ -146,52 +218,31 @@ final class FilesPage {
         refreshButton = iconButton("⟳", "Refresh", new View.OnClickListener() {
             public void onClick(View view) { refresh(); }
         });
+        sortButton = iconButton("⇅", "Sort files", new View.OnClickListener() {
+            public void onClick(View view) { showSortDialog(); }
+        });
         tools.addView(homeButton);
         tools.addView(backButton);
         tools.addView(upButton);
         tools.addView(forwardButton);
         tools.addView(refreshButton);
-        pane.addView(tools);
+        tools.addView(sortButton);
+        browserPane.addView(tools);
 
-        HorizontalScrollView crumbScroll = new HorizontalScrollView(activity);
+        crumbScroll = new HorizontalScrollView(activity);
         crumbScroll.setHorizontalScrollBarEnabled(false);
         breadcrumbs = new LinearLayout(activity);
         breadcrumbs.setOrientation(LinearLayout.HORIZONTAL);
         breadcrumbs.setGravity(android.view.Gravity.CENTER_VERTICAL);
         crumbScroll.addView(breadcrumbs);
-        pane.addView(crumbScroll, new LinearLayout.LayoutParams(
+        browserPane.addView(crumbScroll, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(activity, 34)));
 
-        LinearLayout pathRow = new LinearLayout(activity);
-        pathRow.setOrientation(LinearLayout.HORIZONTAL);
-        pathRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
         pathText = Ui.text(activity, "", 10.5f, Ui.FAINT, Ui.mono());
         pathText.setSingleLine(true);
         pathText.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
         pathText.setPadding(0, 0, 0, Ui.dp(activity, 6));
-        pathRow.addView(pathText, new LinearLayout.LayoutParams(0,
-                LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        hiddenButton = Ui.button(activity, "Hidden: off", Ui.KIND_SECONDARY, Ui.TEAL, true);
-        hiddenButton.setTextSize(10.5f);
-        hiddenButton.setSingleLine(true);
-        hiddenButton.setContentDescription("Toggle hidden files");
-        hiddenButton.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View view) {
-                showHidden = !showHidden;
-                activity.getSharedPreferences("sojourner_prefs", 0).edit()
-                        .putBoolean("show_hidden", showHidden).apply();
-                updateHiddenButton();
-                refresh();
-            }
-        });
-        LinearLayout hiddenParams = new LinearLayout(activity);
-        hiddenParams.addView(hiddenButton, new LinearLayout.LayoutParams(
-                Ui.dp(activity, 92), Ui.dp(activity, 30)));
-        pathRow.addView(hiddenParams, new LinearLayout.LayoutParams(
-                Ui.dp(activity, 92), Ui.dp(activity, 30)));
-        pane.addView(pathRow, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT));
+        browserPane.addView(pathText);
 
         list = new ListView(activity);
         list.setDividerHeight(0);
@@ -200,9 +251,13 @@ final class FilesPage {
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
         adapter = new EntryAdapter(entries);
         list.setAdapter(adapter);
-        list.setOnItemClickListener(new AdapterView.OnItemClickListener() {
+        AdapterView.OnItemClickListener itemClick = new AdapterView.OnItemClickListener() {
             public void onItemClick(AdapterView<?> parent, View view, int position, long id) {
                 Entry entry = entries.get(position);
+                if (selectionMode) {
+                    toggleSelected(entry.path, entry.type);
+                    return;
+                }
                 long now = System.currentTimeMillis();
                 boolean doubleTap = position == lastClickPosition
                         && now - lastClickTime < 500L
@@ -215,15 +270,39 @@ final class FilesPage {
                 }
                 selected = entry.path;
                 selectedType = entry.type;
-                adapter.notifyDataSetChanged();
+                notifyEntries();
                 setStatus("Selected: " + entry.name);
             }
-        });
-        pane.addView(list);
+        };
+        list.setOnItemClickListener(itemClick);
+        AdapterView.OnItemLongClickListener itemLongClick =
+                new AdapterView.OnItemLongClickListener() {
+                    public boolean onItemLongClick(AdapterView<?> parent, View view,
+                                                   int position, long id) {
+                        onLongItemClick(position);
+                        return true;
+                    }
+                };
+        list.setOnItemLongClickListener(itemLongClick);
+        browserPane.addView(list);
+
+        grid = new GridView(activity);
+        grid.setNumColumns(GridView.AUTO_FIT);
+        grid.setColumnWidth(Ui.dp(activity, 110));
+        grid.setVerticalSpacing(Ui.dp(activity, 8));
+        grid.setHorizontalSpacing(Ui.dp(activity, 8));
+        grid.setBackgroundColor(Ui.CARD);
+        grid.setLayoutParams(new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+        tileAdapter = new TileAdapter(activity, entries, thumbnails);
+        grid.setAdapter(tileAdapter);
+        grid.setOnItemClickListener(list.getOnItemClickListener());
+        grid.setOnItemLongClickListener(list.getOnItemLongClickListener());
+        browserPane.addView(grid);
 
         clipboardText = Ui.text(activity, "Clipboard: empty", 10.5f, Ui.MUTED, Ui.sans());
         clipboardText.setPadding(0, Ui.dp(activity, 6), 0, Ui.dp(activity, 6));
-        pane.addView(clipboardText);
+        browserPane.addView(clipboardText);
 
         actions = new LinearLayout(activity);
         actions.setOrientation(LinearLayout.HORIZONTAL);
@@ -236,7 +315,7 @@ final class FilesPage {
         actions.addView(actionButton("Paste", Ui.KIND_PRIMARY, new View.OnClickListener() {
             public void onClick(View view) { pasteClipboard(); }
         }, "Paste clipboard here"));
-        pane.addView(actions);
+        browserPane.addView(actions);
 
         actions2 = new LinearLayout(activity);
         actions2.setOrientation(LinearLayout.HORIZONTAL);
@@ -250,7 +329,7 @@ final class FilesPage {
         actions2.addView(actionButton("Details", Ui.KIND_MUTED, new View.OnClickListener() {
             public void onClick(View view) { showDetails(); }
         }, "Show details"));
-        pane.addView(actions2);
+        browserPane.addView(actions2);
 
         trashActions = new LinearLayout(activity);
         trashActions.setOrientation(LinearLayout.HORIZONTAL);
@@ -266,7 +345,7 @@ final class FilesPage {
                 new View.OnClickListener() {
                     public void onClick(View view) { emptyTrash(); }
                 }, "Empty Trash"));
-        pane.addView(trashActions);
+        browserPane.addView(trashActions);
 
         trashActions2 = new LinearLayout(activity);
         trashActions2.setOrientation(LinearLayout.HORIZONTAL);
@@ -274,24 +353,83 @@ final class FilesPage {
                 new View.OnClickListener() {
                     public void onClick(View view) { showDetails(); }
                 }, "Show details"));
-        pane.addView(trashActions2);
+        browserPane.addView(trashActions2);
+
+        selectionActions = new LinearLayout(activity);
+        selectionActions.setOrientation(LinearLayout.HORIZONTAL);
+        selectionActions.addView(actionButton("Copy", Ui.KIND_PRIMARY,
+                new View.OnClickListener() {
+                    public void onClick(View view) { bulkCopy(); }
+                }, "Copy selected items"));
+        selectionActions.addView(actionButton("Move", Ui.KIND_PRIMARY,
+                new View.OnClickListener() {
+                    public void onClick(View view) { bulkMove(); }
+                }, "Move selected items"));
+        selectionActions.addView(actionButton("Delete", Ui.KIND_DANGER,
+                new View.OnClickListener() {
+                    public void onClick(View view) { bulkDelete(); }
+                }, "Delete selected items"));
+        browserPane.addView(selectionActions);
+
+        selectionActions2 = new LinearLayout(activity);
+        selectionActions2.setOrientation(LinearLayout.HORIZONTAL);
+        selectionActions2.addView(actionButton("Share", Ui.KIND_SECONDARY,
+                new View.OnClickListener() {
+                    public void onClick(View view) { bulkShare(); }
+                }, "Share selected items"));
+        selectionActions2.addView(actionButton("Archive selected", Ui.KIND_SECONDARY,
+                new View.OnClickListener() {
+                    public void onClick(View view) { bulkArchive(); }
+                }, "Archive selected items"));
+        selectionActions2.addView(actionButton("Select all", Ui.KIND_MUTED,
+                new View.OnClickListener() {
+                    public void onClick(View view) { selectAll(); }
+                }, "Select all items"));
+        browserPane.addView(selectionActions2);
+
+        selectionActions3 = new LinearLayout(activity);
+        selectionActions3.setOrientation(LinearLayout.HORIZONTAL);
+        selectionActions3.addView(actionButton("Cancel", Ui.KIND_MUTED,
+                new View.OnClickListener() {
+                    public void onClick(View view) { cancelSelection(); }
+                }, "Cancel selection"));
+        browserPane.addView(selectionActions3);
+
+        archiveActions = new LinearLayout(activity);
+        archiveActions.setOrientation(LinearLayout.HORIZONTAL);
+        archiveActions.addView(actionButton("Extract archive", Ui.KIND_PRIMARY,
+                new View.OnClickListener() {
+                    public void onClick(View view) { extractArchive(); }
+                }, "Extract archive entries"));
+        archiveActions.addView(actionButton("Create archive", Ui.KIND_SECONDARY,
+                new View.OnClickListener() {
+                    public void onClick(View view) { openCreateArchiveDialog(); }
+                }, "Create archive from selected items"));
+        browserPane.addView(archiveActions);
+
+        archiveSelectionActions = new LinearLayout(activity);
+        archiveSelectionActions.setOrientation(LinearLayout.HORIZONTAL);
+        archiveSelectionActions.addView(actionButton("Extract selected", Ui.KIND_PRIMARY,
+                new View.OnClickListener() {
+                    public void onClick(View view) { extractArchive(); }
+                }, "Extract selected archive entries"));
+        archiveSelectionActions.addView(actionButton("Cancel", Ui.KIND_MUTED,
+                new View.OnClickListener() {
+                    public void onClick(View view) { cancelSelection(); }
+                }, "Cancel selection"));
+        browserPane.addView(archiveSelectionActions);
 
         statusText = Ui.text(activity, "", 11f, Ui.MUTED, Ui.sans());
         statusText.setPadding(0, Ui.dp(activity, 6), 0, 0);
-        pane.addView(statusText);
+        browserPane.addView(statusText);
 
-        updateHiddenButton();
+        showPane();
         refresh();
         return root;
     }
 
-    private void updateHiddenButton() {
-        hiddenButton.setText(showHidden ? "Hidden: on" : "Hidden: off");
-        hiddenButton.setTextColor(showHidden ? Ui.TEAL : Ui.FAINT);
-    }
-
     private Button iconButton(String glyph, String description, View.OnClickListener listener) {
-        Button button = Ui.button(activity, glyph, Ui.KIND_SECONDARY, Ui.TEAL, true);
+        Button button = Ui.button(activity, glyph, Ui.KIND_SECONDARY, Ui.ACCENT, true);
         button.setTextSize(16f);
         button.setSingleLine(true);
         button.setContentDescription(description);
@@ -305,7 +443,7 @@ final class FilesPage {
 
     private Button actionButton(String label, int kind, View.OnClickListener listener,
                                 String description) {
-        Button button = Ui.button(activity, label, kind, Ui.TEAL, true);
+        Button button = Ui.button(activity, label, kind, Ui.ACCENT, true);
         button.setSingleLine(true);
         button.setTextSize(11.5f);
         button.setContentDescription(description);
@@ -319,31 +457,35 @@ final class FilesPage {
 
     private void loadLocations() {
         locations.clear();
-        String removable = removableStorage();
-        if (removable != null) {
-            locations.add(new Location("sdcard", removable, "SDCARD", removable,
+        List<DataItem> removable = RemovableStore.hasDirect(activity)
+                ? RemovableStore.volumes(activity) : new ArrayList<DataItem>();
+        if (removable.isEmpty()) {
+            String tree = SafTreeStore.treeUri(activity);
+            String sdPath = tree == null || !SafTreeStore.hasGrant(activity)
+                    ? "saf:grant" : "saf:" + tree;
+            locations.add(new Location("sdcard", "removable", "SDCard", sdPath,
                     R.drawable.ic_folder));
+        } else {
+            for (int i = 0; i < removable.size(); i++) {
+                DataItem volume = removable.get(i);
+                locations.add(new Location("sdcard", volume.id, volume.name,
+                        volume.id, R.drawable.ic_folder));
+            }
         }
-        locations.add(new Location("main", "", "MainStorage", "/", R.drawable.ic_home));
+        locations.add(new Location("main", "", "MainStorage", mainStoragePath(),
+                R.drawable.ic_home));
         locations.add(new Location("downloads", "", "Downloads",
                 downloadPath(), R.drawable.ic_folder));
         locations.add(new Location("images", "", "Images", imagePath(),
                 R.drawable.ic_camera));
         locations.add(new Location("trash", "", "Recycle Bin", trashRoot(),
                 android.R.drawable.ic_menu_delete));
+        locations.add(new Location("settings", "", "Settings", "",
+                R.drawable.ic_settings));
     }
 
-    private String removableStorage() {
-        File storage = new File("/storage");
-        File[] children = storage.listFiles();
-        if (children == null) return null;
-        for (int i = 0; i < children.length; i++) {
-            String name = children[i].getName();
-            if (!children[i].isDirectory() || name.equalsIgnoreCase("emulated")
-                    || name.equalsIgnoreCase("self")) continue;
-            if (children[i].canRead()) return children[i].getAbsolutePath();
-        }
-        return null;
+    private String mainStoragePath() {
+        return Environment.getExternalStorageDirectory().getAbsolutePath();
     }
 
     private String downloadPath() {
@@ -401,6 +543,10 @@ final class FilesPage {
         return current != null && "trash".equals(current.type);
     }
 
+    private boolean isArchive() {
+        return current != null && "archive".equals(current.type);
+    }
+
     private void renderRail() {
         rail.removeAllViews();
         for (int i = 0; i < locations.size(); i++) {
@@ -410,10 +556,13 @@ final class FilesPage {
             item.setGravity(android.view.Gravity.CENTER);
             int pad = Ui.dp(activity, 8);
             item.setPadding(pad, pad, pad, pad);
-            if (current != null && location.key().equals(current.key())) {
-                item.setBackground(Ui.card(activity, Ui.CARD_DEEP, Ui.TEAL, 10));
+            boolean active = isSettings()
+                    ? "settings".equals(location.type)
+                    : current != null && location.key().equals(current.key());
+            if (active) {
+                item.setBackground(Ui.card(activity, Ui.CARD_DEEP, Ui.ACCENT, 10));
             }
-            ImageView icon = Ui.icon(activity, location.icon, Ui.TEAL, 20);
+            ImageView icon = Ui.icon(activity, location.icon, Ui.ACCENT, 20);
             TextView label = Ui.text(activity, location.label, 10f, Ui.TEXT, Ui.sansMedium());
             label.setMaxLines(2);
             label.setGravity(android.view.Gravity.CENTER);
@@ -424,12 +573,321 @@ final class FilesPage {
                     current = location;
                     selected = null;
                     selectedType = null;
+                    if ("settings".equals(location.type)) {
+                        ExplorerState.showSettings = true;
+                        AppLogStore.log(activity, "nav", "settings", "opened");
+                        renderSettingsPane();
+                        showPane();
+                    } else {
+                        ExplorerState.showSettings = false;
+                        if ("sdcard".equals(location.type)
+                                && "saf:grant".equals(location.path)) {
+                            SafTreeStore.requestGrant(activity);
+                            renderRail();
+                            return;
+                        }
+                        saveExplorerState();
+                        AppLogStore.log(activity, "nav", "location", location.key());
+                        showPane();
+                        refresh();
+                    }
                     renderRail();
-                    refresh();
                 }
             });
             rail.addView(item);
         }
+    }
+
+    private void saveExplorerState() {
+        if (current == null) return;
+        ExplorerState.currentLocationKey = current.key();
+        ExplorerState.currentPath = current.path;
+    }
+
+    private boolean isSettings() {
+        return ExplorerState.showSettings;
+    }
+
+    private void showPane() {
+        if (contentHost == null) return;
+        if (settingsPane == null) {
+            settingsPane = buildSettingsPane();
+            contentHost.addView(settingsPane, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT));
+        }
+        browserPane.setVisibility(isSettings() ? View.GONE : View.VISIBLE);
+        settingsPane.setVisibility(isSettings() ? View.VISIBLE : View.GONE);
+    }
+
+    private void renderSettingsPane() {
+        if (settingsPane != null) contentHost.removeView(settingsPane);
+        settingsPane = buildSettingsPane();
+        contentHost.addView(settingsPane, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+        showPane();
+    }
+
+    private View buildSettingsPane() {
+        ScrollView scroll = new ScrollView(activity);
+        LinearLayout settings = new LinearLayout(activity);
+        settings.setOrientation(LinearLayout.VERTICAL);
+        int pad = Ui.dp(activity, 14);
+        settings.setPadding(pad, pad, pad, pad);
+        scroll.addView(settings, new ScrollView.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        settings.addView(Ui.text(activity, "Settings", 18f, Ui.TEXT, Ui.sansBold()));
+        addSection(settings, "Appearance");
+        int theme = activity.getSharedPreferences("sojourner_prefs", 0)
+                .getInt("theme", ThemePalette.THEME_TEAL);
+        LinearLayout themes = new LinearLayout(activity);
+        themes.setOrientation(LinearLayout.HORIZONTAL);
+        themes.addView(rowButton("Teal", theme == ThemePalette.THEME_TEAL,
+                new View.OnClickListener() {
+                    public void onClick(View view) { chooseTheme(ThemePalette.THEME_TEAL); }
+                }));
+        themes.addView(rowButton("Purple", theme == ThemePalette.THEME_PURPLE,
+                new View.OnClickListener() {
+                    public void onClick(View view) { chooseTheme(ThemePalette.THEME_PURPLE); }
+                }));
+        themes.addView(rowButton("Amber", theme == ThemePalette.THEME_AMBER,
+                new View.OnClickListener() {
+                    public void onClick(View view) { chooseTheme(ThemePalette.THEME_AMBER); }
+                }));
+        LinearLayout.LayoutParams themeParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        themeParams.bottomMargin = Ui.dp(activity, 6);
+        settings.addView(themes, themeParams);
+
+        String mode = activity.getSharedPreferences("sojourner_prefs", 0)
+                .getString("view_mode", "list");
+        LinearLayout modes = new LinearLayout(activity);
+        modes.setOrientation(LinearLayout.HORIZONTAL);
+        modes.addView(rowButton("List", "list".equals(mode), new View.OnClickListener() {
+            public void onClick(View view) { chooseViewMode("list"); }
+        }));
+        modes.addView(rowButton("Grid", "grid".equals(mode), new View.OnClickListener() {
+            public void onClick(View view) { chooseViewMode("grid"); }
+        }));
+        LinearLayout.LayoutParams modeParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        modeParams.bottomMargin = Ui.dp(activity, 6);
+        settings.addView(modes, modeParams);
+
+        addSection(settings, "Storage");
+        settings.addView(Ui.text(activity, "MainStorage: " + mainStoragePath(),
+                11f, Ui.MUTED, Ui.mono()));
+
+        addSection(settings, "Files");
+        settings.addView(fullButton(showHidden ? "Hidden files: on" : "Hidden files: off",
+                showHidden, new View.OnClickListener() {
+                    public void onClick(View view) { toggleHidden(); }
+                }));
+
+        addSection(settings, "Clipboard");
+        ClipboardItem pending = ClipboardStore.get();
+        String clipboardLabel = pending == null ? "Clipboard: empty"
+                : "Clipboard: " + pending.name + " (" + pending.source
+                        + ", " + pending.type + ")";
+        settings.addView(Ui.text(activity, clipboardLabel, 11f, Ui.MUTED, Ui.mono()));
+        settings.addView(fullButton("Clear clipboard", false,
+                new View.OnClickListener() {
+                    public void onClick(View view) { clearClipboard(); }
+                }));
+
+        addSection(settings, "Permissions");
+        settings.addView(Ui.text(activity, permissionStatus(), 11f, Ui.MUTED, Ui.sans()));
+        settings.addView(Ui.text(activity, "Removable SD card: "
+                + (SafTreeStore.hasGrant(activity) ? "granted" : "not granted"),
+                11f, Ui.MUTED, Ui.sans()));
+        settings.addView(fullButton("Grant / re-grant SD card", false,
+                new View.OnClickListener() {
+                    public void onClick(View view) { SafTreeStore.requestGrant(activity); }
+                }));
+        settings.addView(fullButton("Clear SD card grant", false,
+                new View.OnClickListener() {
+                    public void onClick(View view) {
+                        SafTreeStore.clear(activity);
+                        renderSettingsPane();
+                    }
+                }));
+        settings.addView(fullButton("Open system permissions", false,
+                new View.OnClickListener() {
+                    public void onClick(View view) {
+                        ((MainActivity) activity).openAllFilesSettings();
+                        AppLogStore.log(activity, "settings", "permissions_open", "requested");
+                    }
+                }));
+
+        addSection(settings, "Activity log");
+        StringBuilder log = new StringBuilder();
+        List<String> lines = AppLogStore.read(activity, 50);
+        for (int i = 0; i < lines.size(); i++) log.append(lines.get(i)).append('\n');
+        TextView logView = Ui.text(activity, log.length() == 0 ? "No activity yet" : log.toString(),
+                9.5f, Ui.FAINT, Ui.mono());
+        settings.addView(logView);
+        settings.addView(fullButton("Save activity log", false,
+                new View.OnClickListener() {
+                    public void onClick(View view) { saveActivityLog(); }
+                }));
+        settings.addView(fullButton("Share activity log", false,
+                new View.OnClickListener() {
+                    public void onClick(View view) { shareActivityLog(); }
+                }));
+        settings.addView(fullButton("Copy activity log", false,
+                new View.OnClickListener() {
+                    public void onClick(View view) { copyActivityLog(); }
+                }));
+        settings.addView(fullButton("Clear activity log", false,
+                new View.OnClickListener() {
+                    public void onClick(View view) {
+                        AppLogStore.clear(activity);
+                        AppLogStore.log(activity, "settings", "log_clear", "done");
+                        renderSettingsPane();
+                    }
+                }));
+        return scroll;
+    }
+
+    private void addSection(LinearLayout parent, String label) {
+        TextView section = Ui.text(activity, label, 12f, Ui.ACCENT, Ui.sansBold());
+        section.setPadding(0, Ui.dp(activity, 12), 0, Ui.dp(activity, 4));
+        parent.addView(section);
+    }
+
+    private Button rowButton(String label, boolean selected, View.OnClickListener listener) {
+        Button button = styleSettingButton(label, selected, listener);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0,
+                Ui.dp(activity, 36), 1f);
+        params.rightMargin = Ui.dp(activity, 4);
+        button.setLayoutParams(params);
+        return button;
+    }
+
+    private Button fullButton(String label, boolean selected, View.OnClickListener listener) {
+        Button button = styleSettingButton(label, selected, listener);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(activity, 36));
+        params.topMargin = Ui.dp(activity, 6);
+        params.bottomMargin = Ui.dp(activity, 6);
+        button.setLayoutParams(params);
+        return button;
+    }
+
+    private Button styleSettingButton(String label, boolean selected,
+                                      View.OnClickListener listener) {
+        Button button = Ui.button(activity, label,
+                selected ? Ui.KIND_PRIMARY : Ui.KIND_SECONDARY, Ui.ACCENT, true);
+        button.setTextSize(11f);
+        button.setSingleLine(true);
+        button.setOnClickListener(listener);
+        return button;
+    }
+
+    private String permissionStatus() {
+        if (Build.VERSION.SDK_INT >= 30) {
+            return "All files access: "
+                    + (Environment.isExternalStorageManager() ? "granted" : "not granted")
+                    + "\nUri grants: per file, temporary";
+        }
+        return "Legacy storage: "
+                + (activity.checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                        == PackageManager.PERMISSION_GRANTED ? "granted" : "not granted")
+                + "\nUri grants: per file, temporary";
+    }
+
+    private void chooseTheme(int theme) {
+        activity.getSharedPreferences("sojourner_prefs", 0).edit()
+                .putInt("theme", theme).apply();
+        Ui.applyTheme(theme);
+        AppLogStore.log(activity, "theme", "change", ThemePalette.name(theme));
+        activity.recreate();
+    }
+
+    private void chooseViewMode(String mode) {
+        activity.getSharedPreferences("sojourner_prefs", 0).edit()
+                .putString("view_mode", mode).apply();
+        AppLogStore.log(activity, "view_mode", "change", mode);
+        activity.recreate();
+    }
+
+    private void toggleHidden() {
+        showHidden = !showHidden;
+        activity.getSharedPreferences("sojourner_prefs", 0).edit()
+                .putBoolean("show_hidden", showHidden).apply();
+        AppLogStore.log(activity, "hidden", "toggle", showHidden ? "on" : "off");
+        refresh();
+        renderSettingsPane();
+    }
+
+    private String logText() {
+        List<String> lines = AppLogStore.read(activity, 500);
+        StringBuilder text = new StringBuilder();
+        for (int i = 0; i < lines.size(); i++) text.append(lines.get(i)).append('\n');
+        return text.toString();
+    }
+
+    private File saveLogFile() throws Exception {
+        File dir = new File("/sdcard/Download/Sojourner");
+        if (!dir.isDirectory() && !dir.mkdirs()) {
+            throw new Exception("could not create " + dir.getAbsolutePath());
+        }
+        String stamp = new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date());
+        File target = new File(dir, "activity-log-" + stamp + ".txt");
+        Files.write(target.toPath(), logText().getBytes(StandardCharsets.UTF_8));
+        return target;
+    }
+
+    private Uri contentUri(File file) {
+        return Uri.parse("content://" + SojournerFileProvider.AUTHORITY
+                + Uri.encode(file.getAbsolutePath(), "/"));
+    }
+
+    private void saveActivityLog() {
+        try {
+            File saved = saveLogFile();
+            AppLogStore.log(activity, "settings", "log_save", saved.getAbsolutePath());
+            setStatus("Activity log saved: " + saved.getAbsolutePath());
+            Toast.makeText(activity, "Saved activity log", Toast.LENGTH_SHORT).show();
+        } catch (Exception failure) {
+            setStatus("Save log failed: " + failure.getMessage());
+        }
+    }
+
+    private void shareActivityLog() {
+        try {
+            File saved = saveLogFile();
+            Intent intent = new Intent(Intent.ACTION_SEND);
+            intent.setType("text/plain");
+            intent.putExtra(Intent.EXTRA_STREAM, contentUri(saved));
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            AppLogStore.log(activity, "settings", "log_share", saved.getAbsolutePath());
+            activity.startActivity(Intent.createChooser(intent, "Share activity log"));
+        } catch (Exception failure) {
+            setStatus("Share log failed: " + failure.getMessage());
+        }
+    }
+
+    private void copyActivityLog() {
+        try {
+            ClipboardManager manager = (ClipboardManager) activity
+                    .getSystemService(Context.CLIPBOARD_SERVICE);
+            manager.setPrimaryClip(ClipData.newPlainText("Sojourner activity log", logText()));
+            AppLogStore.log(activity, "settings", "log_copy", "done");
+            Toast.makeText(activity, "Activity log copied", Toast.LENGTH_SHORT).show();
+        } catch (Exception failure) {
+            setStatus("Copy log failed: " + failure.getMessage());
+        }
+    }
+
+    private void clearClipboard() {
+        ClipboardStore.clear();
+        updateClipboardText();
+        AppLogStore.log(activity, "clipboard", "clear", "done");
+        renderSettingsPane();
     }
 
     private String path() {
@@ -464,6 +922,7 @@ final class FilesPage {
         current.path = target;
         selected = null;
         selectedType = null;
+        saveExplorerState();
     }
 
     private void back() {
@@ -473,6 +932,7 @@ final class FilesPage {
         current.path = stack.remove(stack.size() - 1);
         selected = null;
         selectedType = null;
+        saveExplorerState();
         refresh();
     }
 
@@ -483,10 +943,23 @@ final class FilesPage {
         current.path = stack.remove(stack.size() - 1);
         selected = null;
         selectedType = null;
+        saveExplorerState();
         refresh();
     }
 
     private void up() {
+        if (isArchive()) {
+            String currentPath = path();
+            if (currentPath.endsWith("/")) {
+                currentPath = currentPath.substring(0, currentPath.length() - 1);
+            }
+            int slash = currentPath.lastIndexOf('/');
+            if (slash > archivePrefix.length() - 1) {
+                navigate(currentPath.substring(0, slash) + "/", true);
+                refresh();
+            }
+            return;
+        }
         File parent = new File(path()).getParentFile();
         if (parent != null) {
             navigate(parent.getAbsolutePath(), true);
@@ -517,8 +990,29 @@ final class FilesPage {
             navigate(selected, true);
             refresh();
         } else {
+            DataItem item = findDataItem(selected);
+            String name = item == null ? nameFromId(selected) : item.name;
+            String format = ArchiveFormatDetector.detect(name, new byte[0]);
+            if (!"unknown".equals(format)) {
+                openArchive(item == null ? new DataItem(selected, name, "file", 0L, 0L,
+                        DataRegistry.backendFor(selected), "") : item);
+                return;
+            }
             viewSelected();
         }
+    }
+
+    private void openArchive(DataItem item) {
+        archiveRoot = item;
+        archivePrefix = "archive:" + item.id + "!";
+        Location location = new Location("archive", item.id, item.name, archivePrefix,
+                R.drawable.ic_folder);
+        locations.add(location);
+        current = location;
+        ExplorerState.showSettings = false;
+        showPane();
+        refresh();
+        AppLogStore.log(activity, "archive", "open", item.name);
     }
 
     private void viewSelected() {
@@ -526,24 +1020,38 @@ final class FilesPage {
             Toast.makeText(activity, "Select a file first", Toast.LENGTH_SHORT).show();
             return;
         }
-        File file = new File(selected);
-        if (!file.isFile()) {
-            Toast.makeText(activity, "Select a file first", Toast.LENGTH_SHORT).show();
+        String backend = DataRegistry.backendFor(selected);
+        String name;
+        Uri uri;
+        if (DataRegistry.SAF.equals(backend)) {
+            name = nameFromId(selected);
+            uri = Uri.parse(selected.substring(4));
+        } else if (DataRegistry.LOCAL.equals(backend)) {
+            File file = new File(selected);
+            if (!file.isFile()) {
+                Toast.makeText(activity, "Select a file first", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            name = file.getName();
+            uri = Uri.parse("content://" + SojournerFileProvider.AUTHORITY
+                    + Uri.encode(file.getAbsolutePath(), "/"));
+        } else {
+            Toast.makeText(activity, "This item cannot be opened yet", Toast.LENGTH_SHORT).show();
             return;
         }
-        String encoded = Uri.encode(file.getAbsolutePath(), "/");
-        Uri uri = Uri.parse("content://" + SojournerFileProvider.AUTHORITY + encoded);
-        String extension = extensionOf(file.getName()).replace(".", "");
+        String extension = extensionOf(name).replace(".", "");
         String type = MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension);
         if (type == null) type = "*/*";
         Intent intent = new Intent(Intent.ACTION_VIEW);
         intent.setDataAndType(uri, type);
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        if (intent.resolveActivity(activity.getPackageManager()) == null) {
+        try {
+            AppLogStore.log(activity, "view", "open", name);
+            activity.startActivity(intent);
+        } catch (ActivityNotFoundException failure) {
+            AppLogStore.log(activity, "view", "no_app", name);
             Toast.makeText(activity, "No app can open this file", Toast.LENGTH_SHORT).show();
-            return;
         }
-        activity.startActivity(intent);
     }
 
     private void refreshNavButtons() {
@@ -560,10 +1068,447 @@ final class FilesPage {
         homeButton.setAlpha(homeButton.isEnabled() ? 1f : 0.4f);
     }
 
+    private void onLongItemClick(int position) {
+        if (position < 0 || position >= entries.size() || isTrash()) return;
+        Entry entry = entries.get(position);
+        if (entry.path.length() == 0) return;
+        selectionMode = true;
+        toggleSelected(entry.path, entry.type);
+    }
+
+    private void toggleSelected(String id, String type) {
+        if (selectedIds.contains(id)) {
+            selectedIds.remove(id);
+        } else {
+            selectedIds.add(id);
+        }
+        if (selectedIds.isEmpty()) {
+            selected = null;
+            selectedType = null;
+        } else {
+            selected = selectedIds.get(selectedIds.size() - 1);
+            selectedType = type;
+        }
+        refresh();
+        if (selectionMode) {
+            setStatus(selectedIds.size() + " selected");
+        }
+    }
+
+    private void cancelSelection() {
+        selectedIds.clear();
+        selectionMode = false;
+        selected = null;
+        selectedType = null;
+        refresh();
+        setStatus("Selection cancelled");
+    }
+
+    private void selectAll() {
+        selectedIds.clear();
+        for (int i = 0; i < entries.size(); i++) {
+            Entry entry = entries.get(i);
+            if (entry.path.length() == 0 || "other".equals(entry.type)
+                    || "link".equals(entry.type)) continue;
+            selectedIds.add(entry.path);
+        }
+        if (!selectedIds.isEmpty()) {
+            selected = selectedIds.get(selectedIds.size() - 1);
+        }
+        refresh();
+        setStatus(selectedIds.size() + " selected");
+    }
+
+    private List<ClipboardItem> selectedClipboardItems() {
+        List<ClipboardItem> items = new ArrayList<ClipboardItem>();
+        for (int i = 0; i < selectedIds.size(); i++) {
+            String id = selectedIds.get(i);
+            DataItem item = findDataItem(id);
+            if (item == null) continue;
+            String source = DataRegistry.SAF.equals(item.backend) ? id : current.key();
+            items.add(new ClipboardItem(source, id, item.name, item.type, item.size));
+        }
+        return items;
+    }
+
+    private void bulkCopy() {
+        if (selectedIds.isEmpty()) return;
+        int count = selectedIds.size();
+        ClipboardStore.setAll(selectedClipboardItems());
+        clipboardMove = false;
+        updateClipboardText();
+        AppLogStore.log(activity, "clipboard", "copy_bulk", count + " items");
+        cancelSelection();
+        setStatus("Copied " + count + " items to clipboard");
+    }
+
+    private void bulkMove() {
+        if (selectedIds.isEmpty()) return;
+        int count = selectedIds.size();
+        ClipboardStore.setAll(selectedClipboardItems());
+        clipboardMove = true;
+        updateClipboardText();
+        AppLogStore.log(activity, "clipboard", "move_bulk", count + " items");
+        cancelSelection();
+        setStatus("Selected " + count + " items for move");
+    }
+
+    private void bulkDelete() {
+        final List<String> targets = new ArrayList<String>(selectedIds);
+        if (targets.isEmpty()) return;
+        new AlertDialog.Builder(activity).setTitle("Delete selected?")
+                .setMessage(targets.size() + " item(s) will be deleted.")
+                .setCancelable(false)
+                .setPositiveButton("Delete",
+                        new android.content.DialogInterface.OnClickListener() {
+                            public void onClick(android.content.DialogInterface dialog, int which) {
+                                int deleted = 0;
+                                for (int i = 0; i < targets.size(); i++) {
+                                    String id = targets.get(i);
+                                    try {
+                                        if (DataRegistry.SAF.equals(DataRegistry.backendFor(id))) {
+                                            if (storeFor(id).delete(id)) deleted++;
+                                        } else {
+                                            moveToTrash(id, "dir".equals(selectedTypeFor(id)));
+                                            deleted++;
+                                        }
+                                    } catch (Exception ignored) {
+                                    }
+                                }
+                                AppLogStore.log(activity, "clipboard", "delete_bulk",
+                                        deleted + " items");
+                                cancelSelection();
+                                setStatus("Deleted " + deleted + " item(s)");
+                            }
+                        })
+                .setNegativeButton("Cancel", null).show();
+    }
+
+    private String selectedTypeFor(String id) {
+        DataItem item = findDataItem(id);
+        return item == null ? "file" : item.type;
+    }
+
+    private void bulkShare() {
+        if (selectedIds.isEmpty()) return;
+        ArrayList<Uri> uris = new ArrayList<Uri>();
+        for (int i = 0; i < selectedIds.size(); i++) {
+            String id = selectedIds.get(i);
+            if (DataRegistry.SAF.equals(DataRegistry.backendFor(id))) {
+                uris.add(Uri.parse(id.substring(4)));
+            } else if (DataRegistry.LOCAL.equals(DataRegistry.backendFor(id))) {
+                uris.add(Uri.parse("content://" + SojournerFileProvider.AUTHORITY
+                        + Uri.encode(id, "/")));
+            }
+        }
+        if (uris.isEmpty()) return;
+        Intent intent = new Intent(Intent.ACTION_SEND_MULTIPLE);
+        intent.setType("*/*");
+        intent.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try {
+            activity.startActivity(Intent.createChooser(intent, "Share selected items"));
+            AppLogStore.log(activity, "clipboard", "share_bulk", selectedIds.size() + " items");
+        } catch (ActivityNotFoundException failure) {
+            Toast.makeText(activity, "No app can share these items", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void bulkArchive() {
+        if (selectedIds.isEmpty()) return;
+        AppLogStore.log(activity, "archive", "request", selectedIds.size() + " items");
+        openCreateArchiveDialog();
+    }
+
+    private void openCreateArchiveDialog() {
+        if (selectedIds.isEmpty()) {
+            Toast.makeText(activity, "Select items first", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        new AlertDialog.Builder(activity).setTitle("Create archive")
+                .setItems(new CharSequence[] { "ZIP", "TAR", "TAR.GZ" },
+                        new android.content.DialogInterface.OnClickListener() {
+                            public void onClick(android.content.DialogInterface dialog, int which) {
+                                String format = which == 0 ? "zip" : (which == 1 ? "tar" : "tgz");
+                                showCreateArchiveName(format);
+                            }
+                        })
+                .setNegativeButton("Cancel", null).show();
+    }
+
+    private void showCreateArchiveName(final String format) {
+        final android.widget.EditText name = new android.widget.EditText(activity);
+        name.setHint("Archive name");
+        name.setText("archive." + ("tgz".equals(format) ? "tar.gz" : format));
+        final android.widget.EditText destination = new android.widget.EditText(activity);
+        destination.setHint("Destination folder");
+        destination.setText(isArchive() || isTrash() ? downloadPath() : current.path);
+        LinearLayout box = new LinearLayout(activity);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int pad = Ui.dp(activity, 18);
+        box.setPadding(pad, pad, pad, pad);
+        box.addView(name);
+        box.addView(destination);
+        new AlertDialog.Builder(activity).setTitle("Create archive").setView(box)
+                .setPositiveButton("Create",
+                        new android.content.DialogInterface.OnClickListener() {
+                            public void onClick(android.content.DialogInterface dialog, int which) {
+                                runCreateArchive(format, name.getText().toString(),
+                                        destination.getText().toString());
+                            }
+                        })
+                .setNegativeButton("Cancel", null).show();
+    }
+
+    private void runCreateArchive(final String format, final String outputName,
+                                  final String destination) {
+        final List<ClipboardItem> sources = selectedClipboardItems();
+        if (sources.isEmpty()) return;
+        cancelSelection();
+        runTransfer("Creating archive", new Runnable() {
+            public void run() {
+                try {
+                    List<DataItem> items = new ArrayList<DataItem>();
+                    for (int i = 0; i < sources.size(); i++) {
+                        ClipboardItem item = sources.get(i);
+                        items.add(new DataItem(item.path, item.name, item.type,
+                                item.sizeEstimate, 0L, DataRegistry.backendFor(item.path), ""));
+                    }
+                    DataItem created = ArchiveCreator.create(items, format, outputName,
+                            destination, null);
+                    AppLogStore.log(activity, "archive", "create", created.name);
+                    finish("Created " + created.name);
+                    refresh();
+                } catch (final Exception failure) {
+                    fail(failure);
+                }
+            }
+        });
+    }
+
+    private void extractArchive() {
+        if (!isArchive() || archiveRoot == null) return;
+        final android.widget.EditText destination = new android.widget.EditText(activity);
+        destination.setHint("Destination folder");
+        destination.setText(downloadPath());
+        final android.widget.EditText password = new android.widget.EditText(activity);
+        password.setHint("Password (optional)");
+        LinearLayout box = new LinearLayout(activity);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int pad = Ui.dp(activity, 18);
+        box.setPadding(pad, pad, pad, pad);
+        box.addView(destination);
+        box.addView(password);
+        new AlertDialog.Builder(activity).setTitle("Extract archive").setView(box)
+                .setPositiveButton("Extract",
+                        new android.content.DialogInterface.OnClickListener() {
+                            public void onClick(android.content.DialogInterface dialog, int which) {
+                                String value = password.getText().toString();
+                                ArchivePasswordPrompt.set(value.length() == 0
+                                        ? null : value.toCharArray());
+                                checkArchiveConflicts(destination.getText().toString());
+                            }
+                        })
+                .setNegativeButton("Cancel", null).show();
+    }
+
+    private void checkArchiveConflicts(final String destination) {
+        int conflicts = 0;
+        ArchiveHandle handle = null;
+        try {
+            DataStore target = ArchiveService.storeFor(destination);
+            if (target == null) throw new IOException("destination unavailable");
+            handle = ArchiveService.open(archiveRoot);
+            List<ArchiveEntryItem> items = handle.list();
+            for (int i = 0; i < items.size(); i++) {
+                ArchiveEntryItem entry = items.get(i);
+                if (entry.directory) continue;
+                String id = archivePrefix + entry.name;
+                if (!selectedIds.isEmpty() && !selectedIds.contains(id)
+                        && !isDescendantArchiveEntry(id, entry.name)) continue;
+                String relative = ArchivePaths.safeRelative(entry.name);
+                String parent = ArchiveUtil.ensureDirChain(target, destination, relative);
+                if (target.exists(ArchiveUtil.childId(target, parent,
+                        ArchiveUtil.lastSegment(relative)))) conflicts++;
+            }
+        } catch (Exception failure) {
+            setStatus("Conflict check failed: " + failure.getMessage());
+            ArchivePasswordPrompt.clear();
+            return;
+        } finally {
+            if (handle != null) {
+                try {
+                    handle.close();
+                } catch (Exception ignored) {
+                }
+            }
+        }
+        if (conflicts == 0) {
+            runExtractArchive(destination, true);
+            return;
+        }
+        new AlertDialog.Builder(activity).setTitle("Extract archive")
+                .setMessage(conflicts + " item(s) already exist in the destination.")
+                .setCancelable(false)
+                .setPositiveButton("Overwrite",
+                        new android.content.DialogInterface.OnClickListener() {
+                            public void onClick(android.content.DialogInterface dialog, int which) {
+                                runExtractArchive(destination, true);
+                            }
+                        })
+                .setNeutralButton("Skip",
+                        new android.content.DialogInterface.OnClickListener() {
+                            public void onClick(android.content.DialogInterface dialog, int which) {
+                                runExtractArchive(destination, false);
+                            }
+                        })
+                .setNegativeButton("Cancel",
+                        new android.content.DialogInterface.OnClickListener() {
+                            public void onClick(android.content.DialogInterface dialog, int which) {
+                                ArchivePasswordPrompt.clear();
+                            }
+                        })
+                .show();
+    }
+
+    private void runExtractArchive(final String destination, final boolean overwrite) {
+        runTransfer("Extracting archive", new Runnable() {
+            public void run() {
+                ArchiveHandle handle = null;
+                try {
+                    DataStore target = ArchiveService.storeFor(destination);
+                    if (target == null) throw new IOException("destination unavailable");
+                    handle = ArchiveService.open(archiveRoot);
+                    List<ArchiveEntryItem> items = handle.list();
+                    int extracted = 0;
+                    for (int i = 0; i < items.size(); i++) {
+                        ArchiveEntryItem entry = items.get(i);
+                        if (entry.directory) continue;
+                        String id = archivePrefix + entry.name;
+                        if (!selectedIds.isEmpty() && !selectedIds.contains(id)
+                                && !isDescendantArchiveEntry(id, entry.name)) continue;
+                        String relative = ArchivePaths.safeRelative(entry.name);
+                        String parent = ArchiveUtil.ensureDirChain(target, destination, relative);
+                        if (!overwrite && target.exists(ArchiveUtil.childId(target, parent,
+                                ArchiveUtil.lastSegment(relative)))) continue;
+                        InputStream in = handle.open(entry.id);
+                        OutputStream out = target.create(parent,
+                                ArchiveUtil.lastSegment(relative), true);
+                        try {
+                            ArchiveService.copy(in, out, null, entry.size);
+                        } finally {
+                            out.close();
+                            in.close();
+                        }
+                        extracted++;
+                    }
+                    AppLogStore.log(activity, "archive", "extract", extracted + " entries");
+                    finish("Extracted " + extracted + " entries");
+                    refresh();
+                } catch (final Exception failure) {
+                    fail(failure);
+                } finally {
+                    if (handle != null) {
+                        try {
+                            handle.close();
+                        } catch (Exception ignored) {
+                        }
+                    }
+                    ArchivePasswordPrompt.clear();
+                }
+            }
+        });
+    }
+
+    private boolean isDescendantArchiveEntry(String selectedId, String entryName) {
+        if (!selectedIds.contains(selectedId)) return false;
+        String prefix = selectedId.endsWith("/") ? selectedId : selectedId + "/";
+        return (archivePrefix + entryName).startsWith(prefix);
+    }
+
+    private void notifyEntries() {
+        if (adapter != null) adapter.notifyDataSetChanged();
+        if (tileAdapter != null) {
+            tileAdapter.setSelected(selected);
+            tileAdapter.setSelectedIds(selectedIds);
+            tileAdapter.notifyDataSetChanged();
+        }
+    }
+
+    private void updateViewVisibility() {
+        if (list == null || grid == null) return;
+        boolean gridMode = "grid".equals(viewMode);
+        list.setVisibility(gridMode ? View.GONE : View.VISIBLE);
+        grid.setVisibility(gridMode ? View.VISIBLE : View.GONE);
+    }
+
+    private void showSortDialog() {
+        int checked = 0;
+        for (int i = 0; i < SORT_VALUES.length; i++) {
+            if (SORT_VALUES[i].equals(sortMode)) {
+                checked = i;
+                break;
+            }
+        }
+        final AlertDialog[] holder = new AlertDialog[1];
+        holder[0] = new AlertDialog.Builder(activity)
+                .setTitle("Sort by")
+                .setSingleChoiceItems(SORT_LABELS, checked,
+                        new android.content.DialogInterface.OnClickListener() {
+                            public void onClick(android.content.DialogInterface dialog, int which) {
+                                sortMode = SORT_VALUES[which];
+                                activity.getSharedPreferences("sojourner_prefs", 0).edit()
+                                        .putString("sort_mode", sortMode).apply();
+                                AppLogStore.log(activity, "sort", "change", sortMode);
+                                refresh();
+                                holder[0].dismiss();
+                            }
+                        })
+                .setNegativeButton("Cancel", null)
+                .create();
+        holder[0].show();
+    }
+
+    private void sortEntries(List<Entry> rows) {
+        if ("none".equals(sortMode)) return;
+        final String mode = sortMode == null ? "name_asc" : sortMode;
+        final boolean descending = mode.endsWith("_desc");
+        Collections.sort(rows, new Comparator<Entry>() {
+            public int compare(Entry a, Entry b) {
+                boolean aDir = "dir".equals(a.type);
+                boolean bDir = "dir".equals(b.type);
+                if (aDir != bDir) return aDir ? -1 : 1;
+                int result = 0;
+                if (mode.startsWith("name")) {
+                    result = a.name.compareToIgnoreCase(b.name);
+                } else if (mode.startsWith("size")) {
+                    result = a.size < b.size ? -1 : (a.size == b.size ? 0 : 1);
+                } else if (mode.startsWith("date")) {
+                    result = a.mtime < b.mtime ? -1 : (a.mtime == b.mtime ? 0 : 1);
+                } else if (mode.startsWith("type")) {
+                    result = typeRank(a.type) - typeRank(b.type);
+                    if (result == 0) {
+                        result = extensionOf(a.name).compareTo(extensionOf(b.name));
+                    }
+                }
+                if (result == 0) result = a.name.compareToIgnoreCase(b.name);
+                return descending ? -result : result;
+            }
+        });
+    }
+
+    private int typeRank(String type) {
+        if ("dir".equals(type)) return 0;
+        if ("link".equals(type)) return 1;
+        if ("file".equals(type)) return 2;
+        return 3;
+    }
+
     private void refresh() {
+        if (isSettings()) return;
         if (current == null) {
             entries.clear();
-            adapter.notifyDataSetChanged();
+            notifyEntries();
             return;
         }
         selected = null;
@@ -573,16 +1518,68 @@ final class FilesPage {
         accessCache.clear();
         trashIndexError = false;
         entries.addAll(listEntries(current, current.path, showHidden));
-        actions.setVisibility(isTrash() ? View.GONE : View.VISIBLE);
-        actions2.setVisibility(isTrash() ? View.GONE : View.VISIBLE);
-        trashActions.setVisibility(isTrash() ? View.VISIBLE : View.GONE);
-        trashActions2.setVisibility(isTrash() ? View.VISIBLE : View.GONE);
-        adapter.notifyDataSetChanged();
+        currentItems.clear();
+        currentItems.addAll(toDataItems(entries));
+        actions.setVisibility(isTrash() || selectionMode ? View.GONE : View.VISIBLE);
+        actions2.setVisibility(isTrash() || selectionMode ? View.GONE : View.VISIBLE);
+        trashActions.setVisibility(isTrash() && !selectionMode ? View.VISIBLE : View.GONE);
+        trashActions2.setVisibility(isTrash() && !selectionMode ? View.VISIBLE : View.GONE);
+        int selectionVisibility = selectionMode && !isTrash() && !isArchive()
+                ? View.VISIBLE : View.GONE;
+        int archiveSelectionVisibility = selectionMode && isArchive()
+                ? View.VISIBLE : View.GONE;
+        archiveActions.setVisibility(isArchive() && !selectionMode ? View.VISIBLE : View.GONE);
+        archiveSelectionActions.setVisibility(archiveSelectionVisibility);
+        selectionActions.setVisibility(selectionVisibility);
+        selectionActions2.setVisibility(selectionVisibility);
+        selectionActions3.setVisibility(selectionVisibility);
+        updateViewVisibility();
+        notifyEntries();
         pathText.setText(current.label + "  ·  " + current.path);
         renderBreadcrumbs();
         renderRail();
         refreshNavButtons();
         updateClipboardText();
+    }
+
+    private SafDataStore safStore() {
+        String tree = SafTreeStore.treeUri(activity);
+        if (tree == null) return null;
+        SafDataStore store = new SafDataStore(activity, tree);
+        ArchiveService.register(DataRegistry.SAF, store);
+        return store;
+    }
+
+    private DataStore storeFor(String id) {
+        if (DataRegistry.SAF.equals(DataRegistry.backendFor(id))) return safStore();
+        return localStore;
+    }
+
+    private String childId(String parentPath, String name) throws IOException {
+        if (DataRegistry.SAF.equals(DataRegistry.backendFor(parentPath))) {
+            SafDataStore store = safStore();
+            if (store == null) throw new IOException("SD card access is not granted");
+            String existing = store.childId(parentPath, name);
+            return existing == null ? parentPath + "/" + name : existing;
+        }
+        return join(parentPath, name);
+    }
+
+    private DataItem findDataItem(String id) {
+        for (int i = 0; i < currentItems.size(); i++) {
+            if (id.equals(currentItems.get(i).id)) return currentItems.get(i);
+        }
+        return null;
+    }
+
+    private List<DataItem> toDataItems(List<Entry> rows) {
+        List<DataItem> out = new ArrayList<DataItem>();
+        for (int i = 0; i < rows.size(); i++) {
+            Entry row = rows.get(i);
+            out.add(new DataItem(row.path, row.name, row.type, row.size, row.mtime,
+                    DataRegistry.backendFor(row.path), row.meta));
+        }
+        return out;
     }
 
     private List<Entry> listEntries(Location location, String directoryPath, boolean includeHidden) {
@@ -602,6 +1599,82 @@ final class FilesPage {
                 trashIndexError = true;
                 out.add(new Entry("Trash index is unreadable", "", "other", 0, 0));
             }
+            sortEntries(out);
+            return out;
+        }
+        if ("archive".equals(location.type)) {
+            try {
+                String prefix = directoryPath.startsWith(archivePrefix)
+                        ? directoryPath.substring(archivePrefix.length()) : "";
+                ArchiveHandle handle = ArchiveService.open(archiveRoot);
+                List<ArchiveEntryItem> items = handle.list();
+                handle.close();
+                Map<String, Entry> direct = new HashMap<String, Entry>();
+                for (int i = 0; i < items.size(); i++) {
+                    ArchiveEntryItem item = items.get(i);
+                    String name = item.name.endsWith("/")
+                            ? item.name.substring(0, item.name.length() - 1) : item.name;
+                    if (prefix.length() > 0) {
+                        if (!name.startsWith(prefix)) continue;
+                        name = name.substring(prefix.length());
+                    }
+                    int slash = name.indexOf('/');
+                    String child = slash < 0 ? name : name.substring(0, slash);
+                    if (child.length() == 0) continue;
+                    boolean dir = slash >= 0 || item.directory;
+                    String id = archivePrefix + (prefix.length() == 0 ? child : prefix + child)
+                            + (dir ? "/" : "");
+                    Entry entry = new Entry(child, id, dir ? "dir" : "file",
+                            dir ? 0L : item.size, item.mtime);
+                    direct.put(child, entry);
+                }
+                List<String> keys = new ArrayList<String>(direct.keySet());
+                java.util.Collections.sort(keys);
+                for (int i = 0; i < keys.size(); i++) out.add(direct.get(keys.get(i)));
+            } catch (Exception failure) {
+                out.add(new Entry("Cannot read archive: " + failure.getMessage(),
+                        "", "other", 0, 0));
+            }
+            return out;
+        }
+        if ("sdcard".equals(location.type)) {
+            if ("saf:grant".equals(directoryPath)) {
+                out.add(new Entry("Tap SDCard again to grant removable storage access",
+                        "", "other", 0, 0));
+                return out;
+            }
+            if (DataRegistry.LOCAL.equals(DataRegistry.backendFor(directoryPath))) {
+                try {
+                    List<DataItem> docs = localStore.list(directoryPath);
+                    for (int i = 0; i < docs.size(); i++) {
+                        DataItem doc = docs.get(i);
+                        if (!includeHidden && doc.name.startsWith(".")) continue;
+                        out.add(new Entry(doc.name, doc.id, doc.type, doc.size, doc.mtime));
+                    }
+                } catch (Exception failure) {
+                    out.add(new Entry("Cannot read SD card: " + failure.getMessage(),
+                            "", "other", 0, 0));
+                }
+                sortEntries(out);
+                return out;
+            }
+            SafDataStore store = safStore();
+            if (store == null) {
+                out.add(new Entry("SD card access is not granted", "", "other", 0, 0));
+                return out;
+            }
+            try {
+                List<DataItem> docs = store.list(directoryPath);
+                for (int i = 0; i < docs.size(); i++) {
+                    DataItem doc = docs.get(i);
+                    if (!includeHidden && doc.name.startsWith(".")) continue;
+                    out.add(new Entry(doc.name, doc.id, doc.type, doc.size, doc.mtime));
+                }
+            } catch (Exception failure) {
+                out.add(new Entry("Cannot read SD card: " + failure.getMessage(),
+                        "", "other", 0, 0));
+            }
+            sortEntries(out);
             return out;
         }
         File directory = new File(directoryPath);
@@ -611,14 +1684,6 @@ final class FilesPage {
                     "", "other", 0, 0));
             return out;
         }
-        Arrays.sort(children, new Comparator<File>() {
-            public int compare(File a, File b) {
-                boolean aDir = "dir".equals(FileOps.entryType(a));
-                boolean bDir = "dir".equals(FileOps.entryType(b));
-                if (aDir != bDir) return aDir ? -1 : 1;
-                return a.getName().compareToIgnoreCase(b.getName());
-            }
-        });
         for (int i = 0; i < children.length; i++) {
             File child = children[i];
             if (!includeHidden && child.getName().startsWith(".")) continue;
@@ -626,11 +1691,18 @@ final class FilesPage {
             out.add(new Entry(child.getName(), child.getAbsolutePath(),
                     type, child.length(), child.lastModified()));
         }
+        sortEntries(out);
         return out;
     }
 
     private boolean canOpen(Location location, String directoryPath) {
         if (location == null || directoryPath == null) return false;
+        if (DataRegistry.SAF.equals(DataRegistry.backendFor(directoryPath))) {
+            return !"saf:grant".equals(directoryPath);
+        }
+        if (DataRegistry.ARCHIVE.equals(DataRegistry.backendFor(directoryPath))) {
+            return true;
+        }
         String cacheKey = location.key() + ":" + directoryPath;
         Boolean cached = accessCache.get(cacheKey);
         if (cached != null) return cached.booleanValue();
@@ -644,23 +1716,51 @@ final class FilesPage {
 
     private void renderBreadcrumbs() {
         breadcrumbs.removeAllViews();
-        if ("/".equals(path())) {
-            breadcrumbs.addView(crumb("/", "/"));
+        List<String> labels = new ArrayList<String>();
+        List<String> targets = new ArrayList<String>();
+        if (isArchive()) {
+            labels.add(archiveRoot == null ? "Archive" : archiveRoot.name);
+            targets.add(archivePrefix);
+            String relative = path().startsWith(archivePrefix)
+                    ? path().substring(archivePrefix.length()) : "";
+            String[] archiveParts = relative.split("/");
+            StringBuilder built = new StringBuilder(archivePrefix);
+            for (int i = 0; i < archiveParts.length; i++) {
+                String part = archiveParts[i];
+                if (part.length() == 0) continue;
+                built.append(part).append("/");
+                labels.add(part);
+                targets.add(built.toString());
+            }
+            renderCrumbChips(labels, targets);
             return;
         }
+        labels.add("/");
+        targets.add("/");
         String[] parts = path().split("/");
         StringBuilder built = new StringBuilder();
         for (int i = 0; i < parts.length; i++) {
             String part = parts[i];
-            if (part.length() == 0) {
-                if (i == 0) breadcrumbs.addView(crumb("/", "/"));
-                continue;
-            }
+            if (part.length() == 0) continue;
             built.append("/").append(part);
-            final String target = built.toString();
-            if (i > 1) breadcrumbs.addView(Ui.text(activity, "›", 11f, Ui.FAINT, Ui.sans()));
-            breadcrumbs.addView(crumb(part, target));
+            labels.add(part);
+            targets.add(built.toString());
         }
+        renderCrumbChips(labels, targets);
+    }
+
+    private void renderCrumbChips(List<String> labels, List<String> targets) {
+        for (int i = 0; i < labels.size(); i++) {
+            if (i > 0) {
+                breadcrumbs.addView(Ui.text(activity, "›", 10f, Ui.FAINT, Ui.sans()));
+            }
+            breadcrumbs.addView(crumb(labels.get(i), targets.get(i)));
+        }
+        crumbScroll.post(new Runnable() {
+            public void run() {
+                crumbScroll.fullScroll(View.FOCUS_RIGHT);
+            }
+        });
     }
 
     private Button crumb(String label, final String target) {
@@ -668,14 +1768,20 @@ final class FilesPage {
         boolean openable = canOpen(location, target);
         Button button = Ui.button(activity, label,
                 openable ? Ui.KIND_SECONDARY : Ui.KIND_DANGER,
-                openable ? Ui.TEAL : Ui.RED, true);
-        button.setTextSize(11.5f);
+                openable ? Ui.ACCENT : Ui.RED, true);
+        button.setTextSize(10.5f);
         button.setSingleLine(true);
+        button.setMinWidth(0);
+        button.setMinimumWidth(0);
+        button.setPadding(Ui.dp(activity, 6), 0, Ui.dp(activity, 6), 0);
+        button.setLayoutParams(new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, Ui.dp(activity, 28)));
         button.setEnabled(openable);
         button.setAlpha(1f);
         if (openable) {
             button.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View view) {
+                    AppLogStore.log(activity, "nav", "breadcrumb", target);
                     navigate(target, true);
                     refresh();
                 }
@@ -693,14 +1799,31 @@ final class FilesPage {
             Toast.makeText(activity, "Select a file or folder first", Toast.LENGTH_SHORT).show();
             return;
         }
-        if (!exists(current, selected)) {
+        String backend = DataRegistry.backendFor(selected);
+        if (!DataRegistry.LOCAL.equals(backend) && !DataRegistry.SAF.equals(backend)) {
+            Toast.makeText(activity, "This item cannot be copied yet", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        DataItem dataItem = findDataItem(selected);
+        if (!storeFor(selected).exists(selected)) {
             Toast.makeText(activity, "That item no longer exists", Toast.LENGTH_SHORT).show();
             return;
         }
-        clipboard = new Clipboard(current, selected,
-                new File(selected).getName(), selectedType);
+        String name = dataItem == null ? new File(selected).getName() : dataItem.name;
+        String sourceKey = DataRegistry.SAF.equals(backend) ? selected : current.key();
+        ClipboardItem item = new ClipboardItem(sourceKey, selected, name, selectedType);
+        ClipboardStore.set(item);
         updateClipboardText();
-        setStatus("Copied " + clipboard.name + " to clipboard");
+        AppLogStore.log(activity, "clipboard", "copy", item.name);
+        setStatus("Copied " + item.name + " to clipboard");
+    }
+
+    private Location sourceLocation(String key) {
+        String backend = DataRegistry.backendFor(key);
+        if (DataRegistry.SAF.equals(backend)) {
+            return new Location("sdcard", key, "SDCard", key, R.drawable.ic_folder);
+        }
+        return new Location("local", key, key, "", R.drawable.ic_folder);
     }
 
     private void pasteClipboard() {
@@ -708,24 +1831,36 @@ final class FilesPage {
             Toast.makeText(activity, "Cannot paste into Trash", Toast.LENGTH_SHORT).show();
             return;
         }
-        if (clipboard == null) {
+        final List<ClipboardItem> batch = ClipboardStore.getAll();
+        if (batch.isEmpty()) {
             Toast.makeText(activity, "Clipboard is empty", Toast.LENGTH_SHORT).show();
             return;
         }
         if (current == null) return;
-        final Location source = clipboard.location;
-        final String from = clipboard.path;
+        if (batch.size() > 1) {
+            pasteBatch(batch);
+            return;
+        }
+        final ClipboardItem item = batch.get(0);
+        final Location source = sourceLocation(item.source);
+        final String from = item.path;
         final Location target = current;
-        final String toPath = join(target.path, clipboard.name);
-        final String type = clipboard.type;
+        final String toPath;
+        try {
+            toPath = childId(target.path, item.name);
+        } catch (IOException failure) {
+            Toast.makeText(activity, "Cannot resolve destination", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        final String type = item.type;
         if (!exists(target, toPath)) {
-            startPaste(source, from, target, toPath, type, clipboard.name);
+            startPaste(source, from, target, toPath, type, item.name);
             return;
         }
         String message = "dir".equals(type)
-                ? "A folder named " + clipboard.name + " already exists here.\n\n"
+                ? "A folder named " + item.name + " already exists here.\n\n"
                         + "Rename creates a new folder. Replace merges and overwrites matching files."
-                : "A file named " + clipboard.name + " already exists here.\n\n"
+                : "A file named " + item.name + " already exists here.\n\n"
                         + "Rename creates a copy under a new name. Replace overwrites it.";
         new AlertDialog.Builder(activity).setTitle("Name already exists")
                 .setMessage(message)
@@ -734,13 +1869,18 @@ final class FilesPage {
                         new android.content.DialogInterface.OnClickListener() {
                             public void onClick(android.content.DialogInterface dialog, int which) {
                                 if (which == 0) {
-                                    String name = uniqueName(target, target.path, clipboard.name);
-                                    startPaste(source, from, target,
-                                            join(target.path, name), type, name);
+                                    String name = uniqueName(target, target.path, item.name);
+                                    String renamed;
+                                    try {
+                                        renamed = childId(target.path, name);
+                                    } catch (IOException failure) {
+                                        renamed = join(target.path, name);
+                                    }
+                                    startPaste(source, from, target, renamed, type, name);
                                 } else if (which == 1) {
-                                    startPaste(source, from, target, toPath, type, clipboard.name);
+                                    startPaste(source, from, target, toPath, type, item.name);
                                 } else if (which == 2) {
-                                    setStatus("Skipped " + clipboard.name);
+                                    setStatus("Skipped " + item.name);
                                 } else {
                                     setStatus("Paste cancelled");
                                 }
@@ -749,13 +1889,59 @@ final class FilesPage {
                 .show();
     }
 
+    private void pasteBatch(final List<ClipboardItem> batch) {
+        final Location target = current;
+        final boolean move = clipboardMove;
+        copyBytes = 0L;
+        copyFiles = 0;
+        copyFileCount = batch.size();
+        copyTotal = 0L;
+        for (int i = 0; i < batch.size(); i++) {
+            copyTotal += batch.get(i).sizeEstimate;
+        }
+        AppLogStore.log(activity, "clipboard", "paste_bulk", batch.size() + " items");
+        runTransfer("Copying " + batch.size() + " items", new Runnable() {
+            public void run() {
+                int copied = 0;
+                int skipped = 0;
+                for (int i = 0; i < batch.size(); i++) {
+                    ClipboardItem item = batch.get(i);
+                    try {
+                        String destination = childId(target.path, item.name);
+                        if (exists(target, destination)) {
+                            skipped++;
+                            continue;
+                        }
+                        Location source = sourceLocation(item.source);
+                        if ("dir".equals(item.type)) {
+                            copyTree(source, item.path, target, destination);
+                        } else {
+                            transfer(source, item.path, target, destination);
+                        }
+                        copied++;
+                        if (move) storeFor(item.path).delete(item.path);
+                    } catch (Exception failure) {
+                        AppLogStore.log(activity, "copy", "fail", item.name);
+                        skipped++;
+                    }
+                }
+                finish("Copied " + copied + " item(s), skipped " + skipped);
+                refresh();
+            }
+        });
+    }
+
     private String uniqueName(Location location, String directory, String original) {
         int dot = original.lastIndexOf('.');
         String base = dot > 0 ? original.substring(0, dot) : original;
         String extension = dot > 0 ? original.substring(dot) : "";
         for (int i = 2; i < 1000; i++) {
             String candidate = base + " (" + i + ")" + extension;
-            if (!exists(location, join(directory, candidate))) return candidate;
+            try {
+                if (!exists(location, childId(directory, candidate))) return candidate;
+            } catch (IOException failure) {
+                return candidate;
+            }
         }
         return base + " (" + System.currentTimeMillis() + ")" + extension;
     }
@@ -784,12 +1970,12 @@ final class FilesPage {
         copyFiles = 0;
         copyFileCount = countTransferFiles(source, from, type);
         try {
-            copyTotal = "dir".equals(type)
-                    ? FileOps.directorySize(new File(from))
-                    : new File(from).length();
+            copyTotal = treeSize(source, from, type);
         } catch (Exception failure) {
             copyTotal = 0L;
         }
+        AppLogStore.log(activity, "copy", "start", displayName);
+        AppLogStore.log(activity, "clipboard", "paste", displayName);
         runTransfer("Copying " + displayName, new Runnable() {
             public void run() {
                 try {
@@ -807,7 +1993,26 @@ final class FilesPage {
     }
 
     private boolean exists(Location location, String path) {
-        return new File(path).exists();
+        DataStore store = storeFor(path);
+        if (store == null) return false;
+        return store.exists(path);
+    }
+
+    private long treeSize(Location location, String path, String type) throws Exception {
+        if (!"dir".equals(type)) {
+            DataItem item = findDataItem(path);
+            if (item != null) return item.size;
+            return new File(path).length();
+        }
+        List<Entry> children = listEntries(location, path, true);
+        long total = 0L;
+        for (int i = 0; i < children.size(); i++) {
+            Entry child = children.get(i);
+            if (child.path.length() == 0 || "other".equals(child.type)
+                    || "link".equals(child.type)) continue;
+            total += treeSize(location, child.path, child.type);
+        }
+        return total;
     }
 
     private void copyTree(Location source, String fromDir, Location target, String toDir)
@@ -824,7 +2029,7 @@ final class FilesPage {
             Entry child = children.get(i);
             if (child.path.length() == 0 || "other".equals(child.type)
                     || "link".equals(child.type)) continue;
-            String destination = join(toDir, child.name);
+            String destination = childId(toDir, child.name);
             if ("dir".equals(child.type)) {
                 copyTree(source, child.path, target, destination);
             } else {
@@ -834,60 +2039,69 @@ final class FilesPage {
     }
 
     private void ensureDirectory(Location location, String path) throws Exception {
+        if (DataRegistry.SAF.equals(DataRegistry.backendFor(path))) {
+            String parent = safStore().parentId(path);
+            String name = nameFromId(path);
+            if (!safStore().exists(path)) safStore().mkdir(parent, name);
+            return;
+        }
         File directory = new File(path);
         if (!directory.isDirectory() && !directory.mkdirs()) {
             throw new Exception("could not create " + path);
         }
     }
 
+    private String nameFromId(String id) {
+        String value = id;
+        int slash = value.lastIndexOf('/');
+        if (slash >= 0 && slash < value.length() - 1) value = value.substring(slash + 1);
+        return android.net.Uri.decode(value);
+    }
+
     private void transfer(Location source, String from, Location target, String to)
             throws Exception {
-        if (FileOps.isSame(from, to)) {
+        if (DataRegistry.LOCAL.equals(DataRegistry.backendFor(from))
+                && DataRegistry.LOCAL.equals(DataRegistry.backendFor(to))
+                && FileOps.isSame(from, to)) {
             throw new Exception("source and destination are the same file");
         }
-        byte[] buffer = new byte[CHUNK];
-        long offset = 0L;
-        long total = sizeOf(source, from);
-        boolean first = true;
-        while (true) {
-            byte[] data = readChunk(source, from, offset, buffer.length);
-            if (data == null || data.length == 0) break;
-            writeChunk(target, to, data, offset, first);
-            offset += data.length;
-            copyBytes += data.length;
-            first = false;
-            progress(copyBytes, copyTotal);
-            if (data.length < buffer.length) break;
+        InputStream in = storeFor(from).open(from);
+        try {
+            byte[] buffer = new byte[CHUNK];
+            boolean first = true;
+            int count;
+            while ((count = in.read(buffer)) > 0) {
+                writeChunk(target, to, buffer, count, first);
+                copyBytes += count;
+                first = false;
+                progress(copyBytes, copyTotal);
+            }
+            if (first) writeChunk(target, to, new byte[0], 0, true);
+        } finally {
+            in.close();
         }
-        if (first) writeChunk(target, to, new byte[0], 0, true);
         copyFiles++;
         progress(copyBytes, copyTotal);
     }
 
-    private long sizeOf(Location location, String path) throws Exception {
-        return new File(path).length();
-    }
-
-    private byte[] readChunk(Location location, String path, long offset, int length)
-            throws Exception {
-        RandomAccessFile in = new RandomAccessFile(path, "r");
-        try {
-            in.seek(offset);
-            byte[] data = new byte[length];
-            int count = in.read(data);
-            return count <= 0 ? new byte[0] : Arrays.copyOf(data, count);
-        } finally {
-            in.close();
-        }
-    }
-
-    private void writeChunk(Location location, String path, byte[] data, long offset,
+    private void writeChunk(Location location, String path, byte[] data, int length,
                             boolean truncate) throws Exception {
-        RandomAccessFile out = new RandomAccessFile(path, "rw");
+        if (DataRegistry.SAF.equals(DataRegistry.backendFor(path))) {
+            String parent = safStore().parentId(path);
+            OutputStream out = safStore().create(parent, nameFromId(path), truncate);
+            try {
+                out.write(data, 0, length);
+            } finally {
+                out.close();
+            }
+            return;
+        }
+        File file = new File(path);
+        File parent = file.getParentFile();
+        OutputStream out = localStore.create(parent == null ? "/" : parent.getAbsolutePath(),
+                file.getName(), truncate);
         try {
-            if (truncate) out.setLength(0L);
-            out.seek(truncate ? 0L : out.length());
-            out.write(data);
+            out.write(data, 0, length);
         } finally {
             out.close();
         }
@@ -897,7 +2111,7 @@ final class FilesPage {
         try {
             String canonical = FileOps.canonical(target);
             String[] roots = {
-                    "/", "/sdcard", "/storage", "/storage/emulated", "/storage/emulated/0",
+                    "/", "/sdcard", "/storage", "/storage/emulated",
                     Environment.getExternalStorageDirectory().getAbsolutePath()
             };
             for (int i = 0; i < roots.length; i++) {
@@ -954,6 +2168,7 @@ final class FilesPage {
         }
         try {
             moveToTrash(target, directory);
+            AppLogStore.log(activity, "trash", "move", target);
             refresh();
             setStatus("Moved to Trash: " + target);
         } catch (Exception failure) {
@@ -1088,6 +2303,7 @@ final class FilesPage {
                 if (record.id.equals(records.get(i).id)) records.remove(i);
             }
             saveTrashRecords(records);
+            AppLogStore.log(activity, "trash", "restore", displayName);
             refresh();
             setStatus("Restored " + displayName);
         } catch (Exception failure) {
@@ -1114,6 +2330,8 @@ final class FilesPage {
                                         if (record.id.equals(records.get(i).id)) records.remove(i);
                                     }
                                     saveTrashRecords(records);
+                                    AppLogStore.log(activity, "trash", "delete_forever",
+                                            record.name);
                                     refresh();
                                     setStatus("Deleted " + record.name);
                                 } catch (Exception failure) {
@@ -1148,6 +2366,8 @@ final class FilesPage {
                                             if (source != null) deleteLocal(source);
                                         }
                                         saveTrashRecords(new ArrayList<TrashIndex.TrashRecord>());
+                                        AppLogStore.log(activity, "trash", "empty",
+                                                records.size() + " item(s)");
                                         refresh();
                                         setStatus("Trash emptied");
                                     } catch (Exception failure) {
@@ -1195,6 +2415,15 @@ final class FilesPage {
             deleteForeverSelected();
             return;
         }
+        String backend = DataRegistry.backendFor(selected);
+        if (DataRegistry.SAF.equals(backend)) {
+            confirmPermanentSafDelete(selected);
+            return;
+        }
+        if (!DataRegistry.LOCAL.equals(backend)) {
+            Toast.makeText(activity, "This item cannot be deleted yet", Toast.LENGTH_SHORT).show();
+            return;
+        }
         final String target = selected;
         if (protectedPath(target)) {
             Toast.makeText(activity, "This storage location cannot be deleted",
@@ -1218,6 +2447,30 @@ final class FilesPage {
                 .setNegativeButton("Cancel", null).show();
     }
 
+    private void confirmPermanentSafDelete(final String id) {
+        String name = nameFromId(id);
+        new AlertDialog.Builder(activity).setTitle("Delete from SD card?")
+                .setMessage(name + "\n\nThis is permanent. Items on removable storage are not "
+                        + "moved to Trash.")
+                .setCancelable(false)
+                .setPositiveButton("Delete forever",
+                        new android.content.DialogInterface.OnClickListener() {
+                            public void onClick(android.content.DialogInterface dialog, int which) {
+                                try {
+                                    if (!storeFor(id).delete(id)) {
+                                        throw new IOException("could not delete " + id);
+                                    }
+                                    AppLogStore.log(activity, "sd", "delete", nameFromId(id));
+                                    refresh();
+                                    setStatus("Deleted " + nameFromId(id));
+                                } catch (Exception failure) {
+                                    setStatus("Delete failed: " + failure.getMessage());
+                                }
+                            }
+                        })
+                .setNegativeButton("Cancel", null).show();
+    }
+
     private void showDetails() {
         String extra = "";
         if (isTrash() && selected != null) {
@@ -1227,11 +2480,14 @@ final class FilesPage {
                         + "\nTrashed: " + record.trashedAt;
             }
         }
+        String backend = selected == null ? "none" : DataRegistry.backendFor(selected);
         String text = "Location: " + (current == null ? "none" : current.label)
                 + "\nPath: " + (current == null ? "-" : current.path)
                 + "\nSelected: " + (selected == null ? "none" : selected)
+                + "\nBackend: " + backend
                 + "\nType: " + (selectedType == null ? "none" : selectedType)
-                + "\nClipboard: " + (clipboard == null ? "empty" : clipboard.path)
+                + "\nClipboard: " + (ClipboardStore.get() == null
+                        ? "empty" : ClipboardStore.get().path)
                 + extra;
         new AlertDialog.Builder(activity).setTitle("Details").setMessage(text)
                 .setPositiveButton("Close", null).show();
@@ -1282,6 +2538,9 @@ final class FilesPage {
         activity.runOnUiThread(new Runnable() {
             public void run() {
                 dismissProgress();
+                ClipboardStore.clear();
+                updateClipboardText();
+                AppLogStore.log(activity, "copy", "done", message);
                 setStatus(message);
                 refresh();
             }
@@ -1292,6 +2551,7 @@ final class FilesPage {
         activity.runOnUiThread(new Runnable() {
             public void run() {
                 dismissProgress();
+                AppLogStore.log(activity, "copy", "fail", failure.getMessage());
                 setStatus("Transfer failed: " + failure.getMessage());
             }
         });
@@ -1308,9 +2568,10 @@ final class FilesPage {
     }
 
     private void updateClipboardText() {
-        clipboardText.setText(clipboard == null
+        ClipboardItem item = ClipboardStore.get();
+        clipboardText.setText(item == null
                 ? "Clipboard: empty"
-                : "Clipboard: " + clipboard.name + "  (" + clipboard.location.label + ")");
+                : "Clipboard: " + item.name + "  (" + item.source + ")");
     }
 
     private static String join(String dir, String name) {
@@ -1318,7 +2579,7 @@ final class FilesPage {
         return dir + "/" + name;
     }
 
-    private static String formatSize(long size) {
+    static String formatSize(long size) {
         if (size < 1024L) return size + " B";
         if (size < 1024L * 1024L) return (size / 1024L) + " KiB";
         return (size / (1024L * 1024L)) + " MiB";
@@ -1343,13 +2604,13 @@ final class FilesPage {
             int pad = Ui.dp(activity, 9);
             row.setPadding(pad, pad, pad, pad);
             if (entry.path.equals(selected)) {
-                row.setBackground(Ui.card(activity, Ui.CARD_DEEP, Ui.TEAL, 10));
+                row.setBackground(Ui.card(activity, Ui.CARD_DEEP, Ui.ACCENT, 10));
             }
             int iconRes = "dir".equals(entry.type)
                     ? R.drawable.ic_folder
                     : android.R.drawable.ic_menu_save;
             ImageView icon = Ui.icon(activity, iconRes,
-                    "dir".equals(entry.type) ? Ui.TEAL : Ui.MUTED, 20);
+                    "dir".equals(entry.type) ? Ui.ACCENT : Ui.MUTED, 20);
             row.addView(icon);
             LinearLayout text = new LinearLayout(activity);
             text.setOrientation(LinearLayout.VERTICAL);
@@ -1365,7 +2626,7 @@ final class FilesPage {
         }
     }
 
-    private static final class Entry {
+    static final class Entry {
         final String name;
         final String path;
         final String type;
@@ -1404,17 +2665,4 @@ final class FilesPage {
         }
     }
 
-    private static final class Clipboard {
-        final Location location;
-        final String path;
-        final String name;
-        final String type;
-
-        Clipboard(Location location, String path, String name, String type) {
-            this.location = location;
-            this.path = path;
-            this.name = name;
-            this.type = type;
-        }
-    }
 }

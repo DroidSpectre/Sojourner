@@ -40,11 +40,11 @@ case "$MODE" in
       file "$path"
     done
 
-    contains next-version.properties 'versionCode=2'
-    contains next-version.properties 'versionName=1.1.0'
+    contains next-version.properties 'versionCode=9'
+    contains next-version.properties 'versionName=1.5.0'
     contains android/app/src/main/AndroidManifest.xml 'package="com.aetherix.explorer"'
-    contains android/app/src/main/AndroidManifest.xml 'android:versionCode="2"'
-    contains android/app/src/main/AndroidManifest.xml 'android:versionName="1.1.0"'
+    contains android/app/src/main/AndroidManifest.xml 'android:versionCode="9"'
+    contains android/app/src/main/AndroidManifest.xml 'android:versionName="1.5.0"'
     contains android/app/src/main/AndroidManifest.xml 'android:minSdkVersion="26"'
     contains android/app/src/main/AndroidManifest.xml 'android:targetSdkVersion="35"'
     contains android/app/src/main/AndroidManifest.xml 'android.permission.MANAGE_EXTERNAL_STORAGE'
@@ -114,7 +114,7 @@ case "$MODE" in
     done
     contains android/app/src/main/java/com/aetherix/explorer/FilesPage.java 'new CharSequence[] { "Rename", "Replace", "Skip", "Cancel" }'
     contains android/app/src/main/java/com/aetherix/explorer/FilesPage.java 'setCancelable(false)'
-    contains android/app/src/main/java/com/aetherix/explorer/FilesPage.java 'new File(path).exists()'
+    contains android/app/src/main/java/com/aetherix/explorer/FilesPage.java 'store.exists(path)'
     contains android/app/src/main/java/com/aetherix/explorer/FilesPage.java 'directory.listFiles() != null'
     for symbol in \
       'FileOps.isSame(from, to)' \
@@ -123,7 +123,7 @@ case "$MODE" in
       '"link".equals(child.type)' \
       'cannot list folder' \
       'protectedPath(' \
-      '"/".equals(path())'
+      'labels.add("/")'
     do
       contains android/app/src/main/java/com/aetherix/explorer/FilesPage.java "$symbol"
     done
@@ -162,9 +162,17 @@ case "$MODE" in
     if ! javac -d "$JAVA_OUT" \
       "$ROOT/android/app/src/main/java/com/aetherix/explorer/FileOps.java" \
       "$ROOT/android/app/src/main/java/com/aetherix/explorer/TrashIndex.java" \
+      "$ROOT/android/app/src/main/java/com/aetherix/explorer/ExplorerState.java" \
+      "$ROOT/android/app/src/main/java/com/aetherix/explorer/ClipboardItem.java" \
+      "$ROOT/android/app/src/main/java/com/aetherix/explorer/ClipboardStore.java" \
+      "$ROOT/android/app/src/main/java/com/aetherix/explorer/ThemePalette.java" \
+      "$ROOT/android/app/src/main/java/com/aetherix/explorer/AppLog.java" \
       "$ROOT/tests/FileOpsTest.java" \
       "$ROOT/tests/TrashIndexTest.java" \
-      "$ROOT/tests/ProviderPathTest.java" >/dev/null 2>&1; then
+      "$ROOT/tests/ProviderPathTest.java" \
+      "$ROOT/tests/StateTest.java" \
+      "$ROOT/tests/AppLogTest.java" \
+      "$ROOT/tests/ThemePaletteTest.java" >/dev/null 2>&1; then
       fail "JVM tests failed to compile"
     elif ! java -cp "$JAVA_OUT" FileOpsTest >/dev/null 2>&1; then
       fail "FileOpsTest failed"
@@ -172,6 +180,12 @@ case "$MODE" in
       fail "TrashIndexTest failed"
     elif ! java -cp "$JAVA_OUT" ProviderPathTest >/dev/null 2>&1; then
       fail "ProviderPathTest failed"
+    elif ! java -cp "$JAVA_OUT" StateTest >/dev/null 2>&1; then
+      fail "StateTest failed"
+    elif ! java -cp "$JAVA_OUT" AppLogTest >/dev/null 2>&1; then
+      fail "AppLogTest failed"
+    elif ! java -cp "$JAVA_OUT" ThemePaletteTest >/dev/null 2>&1; then
+      fail "ThemePaletteTest failed"
     fi
     ;;
   trash)
@@ -229,7 +243,7 @@ case "$MODE" in
   minors)
     for symbol in \
       'selectedType = null' \
-      'exists(current, selected)' \
+      'storeFor(selected).exists(selected)' \
       'copyBytes' \
       'copyTotal' \
       'copyFiles' \
@@ -261,21 +275,273 @@ case "$MODE" in
     [ -f "$RELEASE/Aetherix-Explorer-v1.1.0+2.apk" ] || fail "missing v1.1 APK"
     [ -f "$RELEASE/Aetherix-Explorer-v1.1.0+2-source.tar.gz" ] || fail "missing v1.1 source archive"
     ;;
+  v12)
+    contains next-version.properties 'versionCode=9'
+    contains next-version.properties 'versionName=1.5.0'
+    contains android/app/src/main/AndroidManifest.xml 'android:versionCode="9"'
+    contains android/app/src/main/AndroidManifest.xml 'android:versionName="1.5.0"'
+    for path in \
+      android/app/src/main/java/com/aetherix/explorer/ExplorerState.java \
+      android/app/src/main/java/com/aetherix/explorer/ClipboardStore.java \
+      android/app/src/main/java/com/aetherix/explorer/ClipboardItem.java \
+      android/app/src/main/java/com/aetherix/explorer/ThemePalette.java \
+      android/app/src/main/java/com/aetherix/explorer/AppLog.java \
+      tests/StateTest.java \
+      tests/AppLogTest.java \
+      tests/ThemePaletteTest.java
+    do
+      file "$path"
+    done
+    contains android/app/src/main/java/com/aetherix/explorer/AppLog.java 'public static String sanitize('
+    contains android/app/src/main/java/com/aetherix/explorer/AppLog.java 'public static String format('
+    contains android/app/src/main/java/com/aetherix/explorer/ThemePalette.java 'THEME_AMBER'
+    for symbol in \
+      'applyTheme(' \
+      'ACCENT' \
+      'ExplorerState.showSettings' \
+      '"app", "start"' \
+      'loggedStart'
+    do
+      if [ "$symbol" = 'applyTheme(' ] || [ "$symbol" = 'ACCENT' ]; then
+        contains android/app/src/main/java/com/aetherix/explorer/Ui.java "$symbol"
+      else
+        contains android/app/src/main/java/com/aetherix/explorer/MainActivity.java "$symbol"
+      fi
+    done
+    contains android/app/src/main/java/com/aetherix/explorer/MainActivity.java 'sojourner_prefs'
+    absent android/app/src/main/java/com/aetherix/explorer/FilesPage.java '/storage/emulated/0/'
+    for symbol in \
+      'mainStoragePath(' \
+      'Environment.getExternalStorageDirectory()' \
+      'buildSettingsPane(' \
+      'Open system permissions' \
+      'Activity log' \
+      'Clipboard' \
+      'ClipboardStore.clear()' \
+      'ClipboardStore.set(' \
+      'AppLogStore.log(' \
+      'ThemePalette.THEME_PURPLE' \
+      'ThemePalette.THEME_AMBER'
+    do
+      contains android/app/src/main/java/com/aetherix/explorer/FilesPage.java "$symbol"
+    done
+    absent android/app/src/main/java/com/aetherix/explorer/FilesPage.java 'hiddenButton'
+    for source in /root/Aetherix-Explorer/android/app/src/main/java/com/aetherix/explorer/*.java; do
+      if [ "$(basename "$source")" = 'FilesPage.java' ]; then continue; fi
+      if grep -q 'ClipboardManager' "$source"; then fail "ClipboardManager found in $(basename "$source")"; fi
+    done
+    file android/app/src/main/java/com/aetherix/explorer/ThumbnailCache.java
+    file android/app/src/main/java/com/aetherix/explorer/TileAdapter.java
+    for symbol in 'GridView' 'TileAdapter' 'ThumbnailCache' 'view_mode'; do
+      contains android/app/src/main/java/com/aetherix/explorer/FilesPage.java "$symbol"
+    done
+    contains android/app/src/main/java/com/aetherix/explorer/ThumbnailCache.java 'ThumbnailUtils'
+    contains android/app/src/main/java/com/aetherix/explorer/ThumbnailCache.java 'BitmapFactory'
+    contains android/app/src/main/java/com/aetherix/explorer/ThumbnailCache.java 'runOnUiThread'
+    absent android/app/src/main/java/com/aetherix/explorer/FilesPage.java '/storage/emulated/0'
+    for symbol in \
+      'ExplorerState.currentLocationKey' \
+      'ExplorerState.currentPath' \
+      '"trash", "move"' \
+      '"trash", "restore"' \
+      '"trash", "delete_forever"' \
+      '"trash", "empty"' \
+      '"view", "no_app"' \
+      '"clipboard", "paste"' \
+      '"copy", "fail"'
+    do
+      contains android/app/src/main/java/com/aetherix/explorer/FilesPage.java "$symbol"
+    done
+    contains tests/audit-port.sh 'tests/StateTest.java'
+    contains tests/audit-port.sh 'tests/AppLogTest.java'
+    contains tests/audit-port.sh 'tests/ThemePaletteTest.java'
+    contains android/app/src/main/java/com/aetherix/explorer/FilesPage.java 'pending.type'
+    contains android/app/src/main/java/com/aetherix/explorer/MainActivity.java 'ExplorerState.showSettings = false'
+    ;;
+  v122)
+    contains next-version.properties 'versionCode=9'
+    contains next-version.properties 'versionName=1.5.0'
+    contains android/app/src/main/AndroidManifest.xml 'android:versionCode="9"'
+    contains android/app/src/main/AndroidManifest.xml 'android:versionName="1.5.0"'
+    for symbol in \
+      'fullScroll(View.FOCUS_RIGHT)' \
+      'ActivityNotFoundException' \
+      'fullButton(' \
+      'rowButton(' \
+      'Save activity log' \
+      'Share activity log' \
+      'Copy activity log' \
+      'ACTION_SEND' \
+      'ClipData.newPlainText'
+    do
+      contains android/app/src/main/java/com/aetherix/explorer/FilesPage.java "$symbol"
+    done
+    absent android/app/src/main/java/com/aetherix/explorer/FilesPage.java 'resolveActivity'
+    for source in /root/Aetherix-Explorer/android/app/src/main/java/com/aetherix/explorer/*.java; do
+      if [ "$(basename "$source")" = 'FilesPage.java' ]; then continue; fi
+      if grep -q 'ClipboardManager' "$source"; then fail "ClipboardManager in $(basename "$source")"; fi
+    done
+    contains android/app/src/main/java/com/aetherix/explorer/FilesPage.java 'ClipData.newPlainText("Sojourner activity log"'
+    RELEASE="/sdcard/Download/Aetherix-Explorer/releases/v1.2.3+6"
+    [ -f "$RELEASE/Aetherix-Explorer-v1.2.3+6.apk" ] || fail "missing v1.2.2 APK"
+    [ -f "$RELEASE/Aetherix-Explorer-v1.2.3+6-source.tar.gz" ] || fail "missing v1.2.2 source"
+    ;;
+  v141)
+    contains next-version.properties 'versionCode=9'
+    contains next-version.properties 'versionName=1.5.0'
+    for symbol in 'isRootTree(' 'Choose a folder inside' 'not the card root' 'SingleStreamArchive' 'deleteOnClose' 'Overwrite' 'Skip'; do
+      grep -R -l -- "$symbol" /root/Aetherix-Explorer/android/app/src/main/java >/dev/null 2>&1 || fail "missing symbol $symbol"
+    done
+    RELEASE="/sdcard/Download/Aetherix-Explorer/releases/v1.4.1+8"
+    [ -f "$RELEASE/Aetherix-Explorer-v1.4.1+8.apk" ] || fail 'missing v1.4.1 APK'
+    [ -f "$RELEASE/Aetherix-Explorer-v1.4.1+8-source.tar.gz" ] || fail 'missing v1.4.1 source'
+    ;;
+  v14-ui)
+    for symbol in 'ArchiveService.open(' 'ArchiveCreator.create(' 'Extract archive' 'Create archive' '"archive", "open"' '"archive", "extract"' '"archive", "create"'; do
+      contains android/app/src/main/java/com/aetherix/explorer/FilesPage.java "$symbol"
+    done
+    ;;
+  v14-archive)
+    for symbol in 'ArchiveHandle' 'ArchiveService' 'ZipArchive' 'TarArchive' 'RarArchive' 'ArchiveCreator' 'ArchivePasswordPrompt' 'junrar'; do
+      if [ "$symbol" = 'junrar' ]; then
+        contains libs/LICENSES.md "$symbol"
+      else
+        grep -R -l -- "$symbol" /root/Aetherix-Explorer/android/app/src/main/java >/dev/null 2>&1 || fail "missing symbol $symbol"
+      fi
+    done
+    for path in tests/ArchiveSmokeTest.java libs/zip4j-2.11.6.jar libs/commons-compress-1.28.0.jar libs/junrar-7.5.5.jar; do
+      file "$path"
+    done
+    ;;
+  v123)
+    contains next-version.properties 'versionCode=9'
+    contains next-version.properties 'versionName=1.5.0'
+    contains android/app/src/main/AndroidManifest.xml 'android:versionCode="9"'
+    contains android/app/src/main/AndroidManifest.xml 'android:versionName="1.5.0"'
+    for symbol in \
+      'sort_mode' \
+      'setSingleChoiceItems' \
+      '⇅' \
+      'No Sort' \
+      'Name ▲' \
+      'Name ▼' \
+      'Size ▲' \
+      'Size ▼' \
+      'Date ▲' \
+      'Date ▼' \
+      'Type ▲' \
+      'Type ▼' \
+      'sortEntries('
+    do
+      contains android/app/src/main/java/com/aetherix/explorer/FilesPage.java "$symbol"
+    done
+    absent android/app/src/main/java/com/aetherix/explorer/FilesPage.java 'LanProxy'
+    absent android/app/src/main/java/com/aetherix/explorer/FilesPage.java 'BtProxy'
+    RELEASE="/sdcard/Download/Aetherix-Explorer/releases/v1.2.3+6"
+    [ -f "$RELEASE/Aetherix-Explorer-v1.2.3+6.apk" ] || fail "missing v1.2.3 APK"
+    [ -f "$RELEASE/Aetherix-Explorer-v1.2.3+6-source.tar.gz" ] || fail "missing v1.2.3 source"
+    ;;
+  v14-data)
+    contains next-version.properties 'versionCode=9'
+    contains next-version.properties 'versionName=1.5.0'
+    for path in libs/LICENSES.md libs/zip4j-2.11.6.jar libs/commons-compress-1.28.0.jar libs/commons-io-2.20.0.jar libs/commons-codec-1.19.0.jar libs/commons-lang3-3.18.0.jar libs/xz-1.10.jar libs/junrar-7.5.5.jar; do
+      file "$path"
+    done
+    for symbol in 'LocalDataStore' 'toDataItems(' 'DataRegistry.backendFor('; do
+      grep -R -l -- "$symbol" /root/Aetherix-Explorer/android/app/src/main/java >/dev/null 2>&1 || fail "missing symbol $symbol"
+    done
+    absent android/app/src/main/java/com/aetherix/explorer/FilesPage.java 'new RandomAccessFile(selected'
+    if find /root/Aetherix-Explorer -type f -name '*.so' | grep -q .; then fail 'native .so found'; fi
+    ;;
+  v14-select)
+    for symbol in 'selectedIds' 'selectionMode' 'onLongItemClick' 'Select all' 'Archive selected' 'selectedIds.clear()'; do
+      contains android/app/src/main/java/com/aetherix/explorer/FilesPage.java "$symbol"
+    done
+    contains android/app/src/main/java/com/aetherix/explorer/TileAdapter.java 'selectedIds'
+    ;;
+  v14-saf)
+    for symbol in 'ACTION_OPEN_DOCUMENT_TREE' 'FLAG_GRANT_PERSISTABLE_URI_PERMISSION' 'getPersistedUriPermissions' 'saf_tree_uri' 'SafDataStore'; do
+      grep -R -l -- "$symbol" /root/Aetherix-Explorer/android/app/src/main/java >/dev/null 2>&1 || fail "missing symbol $symbol"
+    done
+    absent android/app/src/main/java/com/aetherix/explorer/FilesPage.java 'removableStorage()'
+    grep -R -l -- 'SDCard' /root/Aetherix-Explorer/android/app/src/main/java >/dev/null 2>&1 || fail 'missing SDCard'
+    ;;
+  v14)
+    contains next-version.properties 'versionCode=9'
+    contains next-version.properties 'versionName=1.5.0'
+    contains android/app/src/main/AndroidManifest.xml 'android:versionCode="9"'
+    contains android/app/src/main/AndroidManifest.xml 'android:versionName="1.5.0"'
+    for path in \
+      libs/LICENSES.md \
+      libs/zip4j-2.11.6.jar \
+      libs/commons-compress-1.28.0.jar \
+      libs/commons-io-2.20.0.jar \
+      libs/commons-codec-1.19.0.jar \
+      libs/commons-lang3-3.18.0.jar \
+      libs/xz-1.10.jar \
+      libs/junrar-7.5.5.jar
+    do
+      file "$path"
+    done
+    for symbol in \
+      'ACTION_OPEN_DOCUMENT_TREE' \
+      'DataItem' \
+      'DataStore' \
+      'SafDataStore' \
+      'selectedIds' \
+      'ArchiveHandle' \
+      'ArchiveCreator'
+    do
+      grep -R -l -- "$symbol" /root/Aetherix-Explorer/android/app/src/main/java >/dev/null 2>&1 || fail "missing symbol $symbol"
+    done
+    contains libs/LICENSES.md 'junrar'
+    for symbol in 'LocalDataStore' 'toDataItems(' 'DataRegistry.backendFor('; do
+      grep -R -l -- "$symbol" /root/Aetherix-Explorer/android/app/src/main/java >/dev/null 2>&1 || fail "missing symbol $symbol"
+    done
+    absent android/app/src/main/java/com/aetherix/explorer/FilesPage.java 'new RandomAccessFile(selected'
+    if find /root/Aetherix-Explorer -type f -name '*.so' | grep -q .; then fail 'native .so found'; fi
+    RELEASE="/sdcard/Download/Aetherix-Explorer/releases/v1.4.0+7"
+    [ -f "$RELEASE/Aetherix-Explorer-v1.4.0+7.apk" ] || fail 'missing v1.4 APK'
+    [ -f "$RELEASE/Aetherix-Explorer-v1.4.0+7-source.tar.gz" ] || fail 'missing v1.4 source'
+    ;;
+  v15)
+    contains next-version.properties 'versionCode=9'
+    contains next-version.properties 'versionName=1.5.0'
+    for symbol in 'getExternalFilesDirs' 'getStorageVolumes' 'createOpenDocumentTreeIntent' 'RemovableStore'; do
+      grep -R -l -- "$symbol" /root/Aetherix-Explorer/android/app/src/main/java >/dev/null 2>&1 || fail "missing symbol $symbol"
+    done
+    absent android/app/src/main/java/com/aetherix/explorer/FilesPage.java 'new File("/storage")'
+    for source in /root/Aetherix-Explorer/android/app/src/main/java/com/aetherix/explorer/*.java; do
+      if grep -Eq '/storage/[A-Za-z0-9]{4}-[A-Za-z0-9]{4}' "$source"; then
+        fail "hardcoded removable volume path in $(basename "$source")"
+      fi
+    done
+    RELEASE="/sdcard/Download/Aetherix-Explorer/releases/v1.5.0+9"
+    [ -f "$RELEASE/Aetherix-Explorer-v1.5.0+9.apk" ] || fail 'missing v1.5 APK'
+    [ -f "$RELEASE/Aetherix-Explorer-v1.5.0+9-source.tar.gz" ] || fail 'missing v1.5 source'
+    ;;
   final)
-    for child in scaffold ui files shell java trash v11 view minors; do
+    for child in scaffold ui files shell java trash view minors v12 v122 v123 v14 v141 v15; do
       if ! sh "$0" "$child" >/dev/null 2>&1; then fail "child audit $child failed"; fi
     done
     file docs/MANUAL_TEST_CHECKLIST.md
-    for symbol in 'API 26' 'unlistable' 'Rename' 'recursive' 'CHUNK'; do
+    for symbol in 'API 26' 'unlistable' 'Rename' 'recursive' 'CHUNK' 'Theme' 'Grid' 'Activity log'; do
       contains docs/MANUAL_TEST_CHECKLIST.md "$symbol"
     done
-    for symbol in 'Sojourner' 'com.aetherix.explorer' 'MANAGE_EXTERNAL_STORAGE' 'v1.1.0+2'; do
+    for source in /root/Aetherix-Explorer/android/app/src/main/java/com/aetherix/explorer/*.java; do
+      if [ "$(basename "$source")" = 'FilesPage.java' ]; then continue; fi
+      if grep -q 'ClipboardManager' "$source"; then fail "ClipboardManager in $(basename "$source")"; fi
+    done
+    for path in README.md CHANGELOG.md VERSIONS.md; do
+      contains "$path" '1.5.0+9'
+    done
+    for symbol in 'Sojourner' 'com.aetherix.explorer' 'MANAGE_EXTERNAL_STORAGE' 'v1.5.0+9'; do
       contains README.md "$symbol"
     done
-    RELEASE="/sdcard/Download/Aetherix-Explorer/releases/v1.1.0+2"
+    RELEASE="/sdcard/Download/Aetherix-Explorer/releases/v1.5.0+9"
     for artifact in \
-      Aetherix-Explorer-v1.1.0+2.apk \
-      Aetherix-Explorer-v1.1.0+2-source.tar.gz \
+      Aetherix-Explorer-v1.5.0+9.apk \
+      Aetherix-Explorer-v1.5.0+9-source.tar.gz \
       INSTALL.txt \
       SHA256SUMS
     do
