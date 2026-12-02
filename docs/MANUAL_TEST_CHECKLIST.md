@@ -1,6 +1,6 @@
 # Sojourner manual test checklist
 
-Use this on the installed `v1.6.0+11` APK.
+Use this on the installed `v1.7.0+12` APK.
 
 ## Access
 
@@ -86,7 +86,11 @@ Use this on the installed `v1.6.0+11` APK.
 
 - [ ] Delete file asks `Move file to Trash?`; confirming moves it to Recycle Bin.
 - [ ] Delete folder asks `Move folder to Trash?`; confirming moves the whole tree.
-- [ ] Recycle Bin shows trashed items with original paths.
+- [ ] Recycle Bin shows trashed items with original paths and also lists other
+      apps' device-trash entries under `.Trash`.
+- [ ] Device-trash entries are read-only: Restore and Delete forever show a
+      read-only message and change nothing; Empty Trash affects only Sojourner's
+      own indexed Trash.
 - [ ] Restore returns an item to its original path; conflicts offer
       Rename/Replace/Skip/Cancel.
 - [ ] Delete forever asks `Delete forever?` and permanently removes one item.
@@ -104,7 +108,7 @@ Use this on the installed `v1.6.0+11` APK.
 
 ## Release artifacts
 
-- [ ] `v1.6.0+11` release directory contains APK, source archive, `INSTALL.txt`,
+- [ ] `v1.7.0+12` release directory contains APK, source archive, `INSTALL.txt`,
       and `SHA256SUMS`.
 - [ ] `sha256sum -c SHA256SUMS` passes.
 - [ ] `v1.0.0+1` release directory is unchanged.

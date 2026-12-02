@@ -22,6 +22,7 @@ The audit composes structural modes:
 - `v15` — v1.5 version, removable-store symbols, and hardcoded-volume checks.
 - `v151` — v1.5.1 version gate and fixed-dialog release artifacts.
 - `v160` — v1.6 version, rail-home reset, adaptive sizing, and rail order.
+- `v170` — v1.7 version, device-trash discovery, and read-only guards.
 - `dialogs` — regression pin: no dialog combines `setMessage()` with `setItems()`.
 - `final` — all of the above.
 

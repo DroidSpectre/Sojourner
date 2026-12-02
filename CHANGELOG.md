@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.7.0+12 — 2026-12-02
+
+- Recycle Bin now also lists device trash found under `.Trash` directories, so
+  other apps' bins are visible alongside Sojourner's indexed Trash.
+- Device-trash entries are read-only; Restore, Delete forever, and Empty Trash
+  still affect only Sojourner's own `index.tsv` Trash.
+- Added `v170` audit pins for device-trash discovery and read-only guards.
+
 ## v1.6.0+11 — 2026-12-02
 
 - Rail icons now always open their own home path; breadcrumb navigation no longer

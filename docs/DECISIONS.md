@@ -4,6 +4,17 @@ This file records decisions made during implementation and review. It is the
 authoritative record because this project has no git history for earlier
 sessions.
 
+## v1.7 decisions
+
+- Device trash is discovered from the same `.Trash` candidates LatchKey uses,
+  but Sojourner's own indexed bin stays at
+  `/sdcard/Android/.Trash/com.aetherix.explorer/` for writes.
+- Other apps' trash entries are displayed read-only. Restore, Delete forever,
+  and Empty Trash never modify a foreign bin; the read-only guard is at the
+  selection boundary in the Trash actions.
+- The device listing is bounded (200 entries, depth 4) and skips Sojourner's own
+  bin, index files, `.nomedia`, the legacy marker, and symlinks.
+
 ## v1.6 decisions
 
 - Rail navigation works on a copy of the `Location`, so breadcrumb traversal

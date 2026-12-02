@@ -2,7 +2,8 @@
 
 | Version | Tag | Status | Release directory |
 |---|---|---|---|
-| 1.6.0 | `v1.6.0+11` | Current | `/sdcard/Download/Aetherix-Explorer/releases/v1.6.0+11/` |
+| 1.7.0 | `v1.7.0+12` | Current | `/sdcard/Download/Aetherix-Explorer/releases/v1.7.0+12/` |
+| 1.6.0 | `v1.6.0+11` | Previous, immutable | `/sdcard/Download/Aetherix-Explorer/releases/v1.6.0+11/` |
 | 1.5.1 | `v1.5.1+10` | Previous, immutable | `/sdcard/Download/Aetherix-Explorer/releases/v1.5.1+10/` |
 | 1.5.0 | `v1.5.0+9` | Previous, immutable | `/sdcard/Download/Aetherix-Explorer/releases/v1.5.0+9/` |
 | 1.4.1 | `v1.4.1+8` | Previous, immutable | `/sdcard/Download/Aetherix-Explorer/releases/v1.4.1+8/` |
@@ -24,6 +25,11 @@ Each directory contains:
 `SHA256SUMS` is authoritative for artifact hashes. The source archive is an
 exact snapshot of the project at build time, excluding `build/`, `.superpowers/`,
 APKs, and keystores.
+
+## v1.7.0
+
+Recycle Bin shows device trash from `.Trash` directories as read-only entries;
+Sojourner's own indexed Trash keeps Restore/Delete forever/Empty Trash.
 
 ## v1.6.0
 

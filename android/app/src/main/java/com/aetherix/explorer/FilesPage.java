@@ -514,6 +514,41 @@ final class FilesPage {
         return root.getAbsolutePath();
     }
 
+    private String deviceTrashRoot() {
+        File shared = Environment.getExternalStorageDirectory();
+        String[] candidates = {
+                new File(new File(shared, "Android"), ".Trash").getAbsolutePath(),
+                new File(shared, ".Trash").getAbsolutePath(),
+                "/sdcard/Android/.Trash",
+                new File(new File(shared, "Download"), ".Trash").getAbsolutePath()
+        };
+        for (int i = 0; i < candidates.length; i++) {
+            File candidate = new File(candidates[i]);
+            if (candidate.isDirectory()) return candidate.getAbsolutePath();
+        }
+        return candidates[0];
+    }
+
+    private void collectDeviceTrash(File directory, List<File> out, int depth) {
+        if (out.size() >= 200 || depth > 4) return;
+        File[] children = directory.listFiles();
+        if (children == null) return;
+        for (int i = 0; i < children.length; i++) {
+            File child = children[i];
+            String name = child.getName();
+            if (depth == 0 && "com.aetherix.explorer".equals(name)) continue;
+            if ("index.tsv".equals(name) || ".nomedia".equals(name)
+                    || "is_legacy_not_exist_file".equals(name)) continue;
+            if (FileOps.isSymbolicLink(child.getAbsolutePath())) continue;
+            out.add(child);
+            if (child.isDirectory()) collectDeviceTrash(child, out, depth + 1);
+        }
+    }
+
+    private boolean isDeviceTrashEntry(String id) {
+        return id != null && id.startsWith("device:");
+    }
+
     private File trashIndexFile() {
         return new File(trashRoot(), "index.tsv");
     }
@@ -1611,6 +1646,25 @@ final class FilesPage {
                 trashIndexError = true;
                 out.add(new Entry("Trash index is unreadable", "", "other", 0, 0));
             }
+            String deviceRoot = deviceTrashRoot();
+            File deviceDir = new File(deviceRoot);
+            if (deviceDir.isDirectory()) {
+                List<File> deviceItems = new ArrayList<File>();
+                collectDeviceTrash(deviceDir, deviceItems, 0);
+                for (int i = 0; i < deviceItems.size(); i++) {
+                    File item = deviceItems.get(i);
+                    String relative = item.getAbsolutePath();
+                    if (relative.startsWith(deviceRoot)) {
+                        relative = relative.substring(deviceRoot.length());
+                    }
+                    while (relative.startsWith("/")) relative = relative.substring(1);
+                    Entry entry = new Entry(relative, "device:" + item.getAbsolutePath(),
+                            FileOps.entryType(item), item.isDirectory() ? 0L : item.length(),
+                            item.lastModified());
+                    entry.meta = "device trash · " + item.getParentFile().getName();
+                    out.add(entry);
+                }
+            }
             sortEntries(out);
             return out;
         }
@@ -2265,6 +2319,10 @@ final class FilesPage {
             Toast.makeText(activity, "Trash index is unreadable", Toast.LENGTH_SHORT).show();
             return;
         }
+        if (isDeviceTrashEntry(selected)) {
+            Toast.makeText(activity, "Device trash is read-only", Toast.LENGTH_SHORT).show();
+            return;
+        }
         TrashIndex.TrashRecord record = findTrashRecord(selected);
         if (record == null) return;
         File source = trashedFile(record);
@@ -2342,6 +2400,10 @@ final class FilesPage {
 
     private void deleteForeverSelected() {
         if (selected == null || trashIndexError) return;
+        if (isDeviceTrashEntry(selected)) {
+            Toast.makeText(activity, "Device trash is read-only", Toast.LENGTH_SHORT).show();
+            return;
+        }
         final TrashIndex.TrashRecord record = findTrashRecord(selected);
         if (record == null) return;
         new AlertDialog.Builder(activity).setTitle("Delete forever?")
@@ -2383,7 +2445,7 @@ final class FilesPage {
             for (int i = 0; i < records.size(); i++) total += records.get(i).size;
             new AlertDialog.Builder(activity).setTitle("Empty Trash?")
                     .setMessage(records.size() + " item(s), " + formatSize(total)
-                            + ".\n\nAll items in Trash will be permanently deleted.")
+                            + ".\n\nSojourner Trash only; device trash is read-only.")
                     .setCancelable(false)
                     .setPositiveButton("Empty Trash",
                             new android.content.DialogInterface.OnClickListener() {

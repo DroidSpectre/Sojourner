@@ -3,7 +3,7 @@
 A standalone, local-only Android file explorer.
 
 Package: `com.aetherix.explorer`  
-Version: `1.6.0` (`versionCode=11`, release `v1.6.0+11`)
+Version: `1.7.0` (`versionCode=12`, release `v1.7.0+12`)
 
 Sojourner is a focused file manager for this device. It was ported from the
 stable LatchKey file explorer and keeps the single-pane layout, local locations,
@@ -81,15 +81,20 @@ Ordinary deletion is: `Delete → confirm → move to Trash`. Permanent deletion
 requires either `Delete forever → confirm` or `Empty Trash → confirm`. A corrupt
 or unwritable index blocks all Trash operations.
 
+Recycle Bin also lists device trash found under `.Trash` directories (for
+example other apps' bins such as Gallery). Those items are read-only: Sojourner
+does not restore, delete, or modify another app's trash. `Empty Trash` affects
+only Sojourner's own indexed Trash.
+
 ## Install
 
 Release directory:
 
 ```text
-/sdcard/Download/Aetherix-Explorer/releases/v1.6.0+11/
+/sdcard/Download/Aetherix-Explorer/releases/v1.7.0+12/
 ```
 
-1. Tap `Aetherix-Explorer-v1.6.0+11.apk` and allow install from this source.
+1. Tap `Aetherix-Explorer-v1.7.0+12.apk` and allow install from this source.
 2. Open Sojourner.
 3. Tap **Grant file access**.
 4. On Android 11+, enable **Allow access to manage all files**. On older
@@ -118,7 +123,7 @@ archive excludes the debug keystore.
 
 ```sh
 bash tests/audit-port.sh final
-(cd /sdcard/Download/Aetherix-Explorer/releases/v1.6.0+11 && sha256sum -c SHA256SUMS)
+(cd /sdcard/Download/Aetherix-Explorer/releases/v1.7.0+12 && sha256sum -c SHA256SUMS)
 ```
 
 ## Documentation
