@@ -1,6 +1,6 @@
 # Sojourner manual test checklist
 
-Use this on the installed `v1.5.1+10` APK.
+Use this on the installed `v1.6.0+11` APK.
 
 ## Access
 
@@ -14,6 +14,12 @@ Use this on the installed `v1.5.1+10` APK.
 ## Locations and navigation
 
 - [ ] Downloads is selected first.
+- [ ] Rail order is MainStorage, Downloads, Images, Recycle Bin, removable
+      volumes, then Settings at the bottom.
+- [ ] After drilling into folders with breadcrumbs, tapping a rail icon opens
+      that location's home path, not the last breadcrumb folder.
+- [ ] Rail icons and labels are readable and the whole rail is visible without
+      awkward empty space; top tool buttons all fit without right-edge clipping.
 - [ ] With All-files access, an `SDCard` item opens the removable volume directly,
        without a SAF grant.
 - [ ] With an SD card or USB OTG attached, direct rail items list the mounted
@@ -98,7 +104,7 @@ Use this on the installed `v1.5.1+10` APK.
 
 ## Release artifacts
 
-- [ ] `v1.5.1+10` release directory contains APK, source archive, `INSTALL.txt`,
+- [ ] `v1.6.0+11` release directory contains APK, source archive, `INSTALL.txt`,
       and `SHA256SUMS`.
 - [ ] `sha256sum -c SHA256SUMS` passes.
 - [ ] `v1.0.0+1` release directory is unchanged.

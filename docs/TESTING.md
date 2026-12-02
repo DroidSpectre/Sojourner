@@ -21,6 +21,7 @@ The audit composes structural modes:
 - `v14-data`, `v14-saf`, `v14-select`, `v14-archive`, `v14-ui` — v1.4 task gates.
 - `v15` — v1.5 version, removable-store symbols, and hardcoded-volume checks.
 - `v151` — v1.5.1 version gate and fixed-dialog release artifacts.
+- `v160` — v1.6 version, rail-home reset, adaptive sizing, and rail order.
 - `dialogs` — regression pin: no dialog combines `setMessage()` with `setItems()`.
 - `final` — all of the above.
 

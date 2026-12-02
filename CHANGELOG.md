@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.6.0+11 — 2026-12-02
+
+- Rail icons now always open their own home path; breadcrumb navigation no longer
+  carries over when switching locations.
+- Rail width, icon size, and labels adapt to the available screen width; rail
+  order is MainStorage, Downloads, Images, Recycle Bin, removable volumes,
+  Settings.
+- Top tool buttons share the available width instead of overflowing the screen.
+- Added `v160` audit pins for rail home reset, adaptive sizing, and rail order.
+
 ## v1.5.1+10 — 2026-12-02
 
 - Fixed paste/restore conflict dialogs that showed no choices and could not be

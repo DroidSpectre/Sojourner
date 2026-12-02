@@ -74,6 +74,7 @@ final class FilesPage {
     private FrameLayout contentHost;
     private LinearLayout breadcrumbs;
     private HorizontalScrollView crumbScroll;
+    private int railWidthDp = 78;
     private TextView pathText;
     private TextView statusText;
     private TextView clipboardText;
@@ -144,11 +145,11 @@ final class FilesPage {
         if (ExplorerState.currentLocationKey != null) {
             for (int i = 0; i < locations.size(); i++) {
                 Location candidate = locations.get(i);
-                if (ExplorerState.currentLocationKey.equals(candidate.key())) {
-                    current = candidate;
-                    if (ExplorerState.currentPath != null) current.path = ExplorerState.currentPath;
-                    break;
-                }
+                    if (ExplorerState.currentLocationKey.equals(candidate.key())) {
+                        current = candidate.copy();
+                        if (ExplorerState.currentPath != null) current.path = ExplorerState.currentPath;
+                        break;
+                    }
             }
         }
         if (current == null) {
@@ -175,7 +176,11 @@ final class FilesPage {
         railScroll.addView(rail, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT));
-        int railWidth = Ui.dp(activity, 78);
+        android.util.DisplayMetrics metrics = activity.getResources().getDisplayMetrics();
+        float density = metrics.density <= 0f ? 1f : metrics.density;
+        float widthDp = metrics.widthPixels / density;
+        railWidthDp = (int) Math.max(78f, Math.min(104f, widthDp * 0.24f));
+        int railWidth = Ui.dp(activity, railWidthDp);
         root.addView(railScroll, new LinearLayout.LayoutParams(railWidth,
                 LinearLayout.LayoutParams.MATCH_PARENT));
         renderRail();
@@ -227,7 +232,9 @@ final class FilesPage {
         tools.addView(forwardButton);
         tools.addView(refreshButton);
         tools.addView(sortButton);
-        browserPane.addView(tools);
+        browserPane.addView(tools, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT));
 
         crumbScroll = new HorizontalScrollView(activity);
         crumbScroll.setHorizontalScrollBarEnabled(false);
@@ -430,13 +437,16 @@ final class FilesPage {
 
     private Button iconButton(String glyph, String description, View.OnClickListener listener) {
         Button button = Ui.button(activity, glyph, Ui.KIND_SECONDARY, Ui.ACCENT, true);
-        button.setTextSize(16f);
+        button.setTextSize(15f);
         button.setSingleLine(true);
+        button.setMinWidth(0);
+        button.setMinimumWidth(0);
+        button.setPadding(Ui.dp(activity, 2), 0, Ui.dp(activity, 2), 0);
         button.setContentDescription(description);
         button.setOnClickListener(listener);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                Ui.dp(activity, 44), Ui.dp(activity, 38));
-        params.rightMargin = Ui.dp(activity, 4);
+                0, Ui.dp(activity, 36), 1f);
+        params.rightMargin = Ui.dp(activity, 2);
         button.setLayoutParams(params);
         return button;
     }
@@ -457,6 +467,14 @@ final class FilesPage {
 
     private void loadLocations() {
         locations.clear();
+        locations.add(new Location("main", "", "MainStorage", mainStoragePath(),
+                R.drawable.ic_home));
+        locations.add(new Location("downloads", "", "Downloads",
+                downloadPath(), R.drawable.ic_folder));
+        locations.add(new Location("images", "", "Images", imagePath(),
+                R.drawable.ic_camera));
+        locations.add(new Location("trash", "", "Recycle Bin", trashRoot(),
+                android.R.drawable.ic_menu_delete));
         List<DataItem> removable = RemovableStore.hasDirect(activity)
                 ? RemovableStore.volumes(activity) : new ArrayList<DataItem>();
         if (removable.isEmpty()) {
@@ -472,14 +490,6 @@ final class FilesPage {
                         volume.id, R.drawable.ic_folder));
             }
         }
-        locations.add(new Location("main", "", "MainStorage", mainStoragePath(),
-                R.drawable.ic_home));
-        locations.add(new Location("downloads", "", "Downloads",
-                downloadPath(), R.drawable.ic_folder));
-        locations.add(new Location("images", "", "Images", imagePath(),
-                R.drawable.ic_camera));
-        locations.add(new Location("trash", "", "Recycle Bin", trashRoot(),
-                android.R.drawable.ic_menu_delete));
         locations.add(new Location("settings", "", "Settings", "",
                 R.drawable.ic_settings));
     }
@@ -562,15 +572,17 @@ final class FilesPage {
             if (active) {
                 item.setBackground(Ui.card(activity, Ui.CARD_DEEP, Ui.ACCENT, 10));
             }
-            ImageView icon = Ui.icon(activity, location.icon, Ui.ACCENT, 20);
-            TextView label = Ui.text(activity, location.label, 10f, Ui.TEXT, Ui.sansMedium());
+            int iconSize = Math.max(20, Math.min(28, railWidthDp / 4));
+            ImageView icon = Ui.icon(activity, location.icon, Ui.ACCENT, iconSize);
+            TextView label = Ui.text(activity, location.label, 11f, Ui.TEXT, Ui.sansMedium());
             label.setMaxLines(2);
             label.setGravity(android.view.Gravity.CENTER);
             item.addView(icon);
             item.addView(label);
             item.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View view) {
-                    current = location;
+                    current = location.copy();
+                    current.path = location.defaultPath;
                     selected = null;
                     selectedType = null;
                     if ("settings".equals(location.type)) {
@@ -2679,6 +2691,12 @@ final class FilesPage {
 
         String key() {
             return type + ":" + id;
+        }
+
+        Location copy() {
+            Location out = new Location(type, id, label, defaultPath, icon);
+            out.path = path;
+            return out;
         }
     }
 

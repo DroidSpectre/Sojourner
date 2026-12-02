@@ -9,9 +9,10 @@ Bluetooth, cloud, or background service.
   30+ it checks `Environment.isExternalStorageManager()` and opens All-files
   settings. On API 26–29 it requests legacy storage permissions and can open app
   details after permanent denial.
-- `FilesPage` — the whole explorer UI and file-operation logic: rail locations,
-  breadcrumbs with listability checks, selection, copy/paste, Trash operations,
-  hidden toggle, progress, and details dialogs.
+- `FilesPage` — the whole explorer UI and file-operation logic: width-adaptive
+  rail and tool rows, rail locations with independent home paths, breadcrumbs
+  with listability checks, selection, copy/paste, Trash operations, hidden
+  toggle, progress, and details dialogs.
 - `Ui` — small framework-only theme kit: colors, text, buttons, icons, cards.
 - `FileOps` — pure-Java path helpers: same-file, containment, symlink detection,
   entry type, recursive size, allowed content paths, directory writability.

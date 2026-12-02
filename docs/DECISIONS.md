@@ -4,6 +4,20 @@ This file records decisions made during implementation and review. It is the
 authoritative record because this project has no git history for earlier
 sessions.
 
+## v1.6 decisions
+
+- Rail navigation works on a copy of the `Location`, so breadcrumb traversal
+  never overwrites a rail item's home path; tapping a rail icon always opens
+  `defaultPath`.
+- Rail width scales with available screen width (78–104dp), and icon size scales
+  with the rail, instead of a fixed 78dp/20dp column.
+- Top tool buttons use layout weight to fill the row; no fixed 44dp buttons, so
+  all six fit on narrow screens.
+- Rail order is MainStorage, Downloads, Images, Recycle Bin, removable volumes,
+  Settings. BT/LAN pairing shown in older notes remains deliberately out.
+- Device-wide trash from other apps is postponed; only Sojourner's app Trash is
+  shown in Recycle Bin for this version.
+
 ## v1.5.1 decisions
 
 - The conflict-dialog fix got a new version (`1.5.1`, `versionCode=10`) instead of
