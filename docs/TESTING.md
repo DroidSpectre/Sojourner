@@ -20,6 +20,8 @@ The audit composes structural modes:
 - `v12`, `v122`, `v123`, `v14`, `v141` — release-specific gates.
 - `v14-data`, `v14-saf`, `v14-select`, `v14-archive`, `v14-ui` — v1.4 task gates.
 - `v15` — v1.5 version, removable-store symbols, and hardcoded-volume checks.
+- `v151` — v1.5.1 version gate and fixed-dialog release artifacts.
+- `dialogs` — regression pin: no dialog combines `setMessage()` with `setItems()`.
 - `final` — all of the above.
 
 ## JVM tests
@@ -39,6 +41,8 @@ The audit composes structural modes:
 - `tests/ArchiveSmokeTest.java` — ZIP/TAR create, open, list, and extract round trip.
 - `tests/RemovablePathsTest.java` — removable-root derivation and rejection of
   null, primary-looking, and non-app-specific paths.
+- `dialogs` audit mode would have reported the two v1.5 paste/restore conflict
+  dialogs that combined `setMessage()` with `setItems()` and rendered no choices.
 
 Run directly:
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.5.1+10 — 2026-12-02
+
+- Fixed paste/restore conflict dialogs that showed no choices and could not be
+  dismissed with Back: Android only attaches a dialog's item list when no message
+  is set, so the explanation now lives in a custom title and Back/outside cancels.
+- Added a `dialogs` audit regression pin for message-plus-items dialogs.
+
 ## v1.5.0+9 — 2026-12-02
 
 - Replaced SAF-only removable storage with direct volume discovery through

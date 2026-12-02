@@ -64,3 +64,7 @@
 - [x] Update README/CHANGELOG/VERSIONS/RELEASING/checklist.
 - [x] Run audit final, JVM tests, build, badging, checksums, baseline verification.
 - [x] Report handoff; no commit/push/install.
+
+Follow-up: the conflict-dialog bug found during testing was fixed as v1.5.1
+(`versionCode=10`, tag `v1.5.1+10`) so the published v1.5.0+9 release stayed
+immutable. The `dialogs` audit mode is its regression pin.

@@ -1826,6 +1826,14 @@ final class FilesPage {
         return new Location("local", key, key, "", R.drawable.ic_folder);
     }
 
+    private TextView dialogTitle(String title, String detail) {
+        TextView view = Ui.text(activity, title + "\n\n" + detail, 15f,
+                Ui.TEXT, Ui.sansMedium());
+        view.setPadding(Ui.dp(activity, 24), Ui.dp(activity, 20),
+                Ui.dp(activity, 24), Ui.dp(activity, 8));
+        return view;
+    }
+
     private void pasteClipboard() {
         if (isTrash()) {
             Toast.makeText(activity, "Cannot paste into Trash", Toast.LENGTH_SHORT).show();
@@ -1862,9 +1870,8 @@ final class FilesPage {
                         + "Rename creates a new folder. Replace merges and overwrites matching files."
                 : "A file named " + item.name + " already exists here.\n\n"
                         + "Rename creates a copy under a new name. Replace overwrites it.";
-        new AlertDialog.Builder(activity).setTitle("Name already exists")
-                .setMessage(message)
-                .setCancelable(false)
+        new AlertDialog.Builder(activity)
+                .setCustomTitle(dialogTitle("Name already exists", message))
                 .setItems(new CharSequence[] { "Rename", "Replace", "Skip", "Cancel" },
                         new android.content.DialogInterface.OnClickListener() {
                             public void onClick(android.content.DialogInterface dialog, int which) {
@@ -1886,6 +1893,11 @@ final class FilesPage {
                                 }
                             }
                         })
+                .setOnCancelListener(new android.content.DialogInterface.OnCancelListener() {
+                    public void onCancel(android.content.DialogInterface dialog) {
+                        setStatus("Paste cancelled");
+                    }
+                })
                 .show();
     }
 
@@ -2263,10 +2275,10 @@ final class FilesPage {
 
     private void showRestoreConflict(final TrashIndex.TrashRecord record, final File source,
                                      final String destination, final String renamed) {
-        new AlertDialog.Builder(activity).setTitle("Restore conflict")
-                .setMessage("An item already exists at the original location.\n\n"
-                        + destination + "\n\nChoose how to restore " + record.name + ".")
-                .setCancelable(false)
+        new AlertDialog.Builder(activity)
+                .setCustomTitle(dialogTitle("Restore conflict",
+                        "An item already exists at the original location.\n\n"
+                                + destination + "\n\nChoose how to restore " + record.name + "."))
                 .setItems(new CharSequence[] { "Rename", "Replace", "Skip", "Cancel" },
                         new android.content.DialogInterface.OnClickListener() {
                             public void onClick(android.content.DialogInterface dialog, int which) {
@@ -2284,6 +2296,11 @@ final class FilesPage {
                                 }
                             }
                         })
+                .setOnCancelListener(new android.content.DialogInterface.OnCancelListener() {
+                    public void onCancel(android.content.DialogInterface dialog) {
+                        setStatus("Restore cancelled");
+                    }
+                })
                 .show();
     }
 

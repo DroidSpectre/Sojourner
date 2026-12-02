@@ -2,7 +2,8 @@
 
 | Version | Tag | Status | Release directory |
 |---|---|---|---|
-| 1.5.0 | `v1.5.0+9` | Current | `/sdcard/Download/Aetherix-Explorer/releases/v1.5.0+9/` |
+| 1.5.1 | `v1.5.1+10` | Current | `/sdcard/Download/Aetherix-Explorer/releases/v1.5.1+10/` |
+| 1.5.0 | `v1.5.0+9` | Previous, immutable | `/sdcard/Download/Aetherix-Explorer/releases/v1.5.0+9/` |
 | 1.4.1 | `v1.4.1+8` | Previous, immutable | `/sdcard/Download/Aetherix-Explorer/releases/v1.4.1+8/` |
 | 1.4.0 | `v1.4.0+7` | Previous, immutable | `/sdcard/Download/Aetherix-Explorer/releases/v1.4.0+7/` |
 | 1.2.3 | `v1.2.3+6` | Previous, immutable | `/sdcard/Download/Aetherix-Explorer/releases/v1.2.3+6/` |
@@ -22,6 +23,11 @@ Each directory contains:
 `SHA256SUMS` is authoritative for artifact hashes. The source archive is an
 exact snapshot of the project at build time, excluding `build/`, `.superpowers/`,
 APKs, and keystores.
+
+## v1.5.1
+
+Fixed unselectable, undismissable paste/restore conflict dialogs; Back and
+outside taps now cancel. Added a structural regression pin for the dialog bug.
 
 ## v1.5.0
 

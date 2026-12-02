@@ -4,6 +4,16 @@ This file records decisions made during implementation and review. It is the
 authoritative record because this project has no git history for earlier
 sessions.
 
+## v1.5.1 decisions
+
+- The conflict-dialog fix got a new version (`1.5.1`, `versionCode=10`) instead of
+  republishing `v1.5.0+9`: version codes never repeat and earlier release
+  directories stay immutable.
+- `v1.5.0+9` remains the historical release; `v1.5.1+10` is the test candidate.
+- The accidental overwrite of `v1.5.0+9` was repaired from the committed pre-fix
+  tree with the same keystore; its dex matched the original byte-for-byte, and
+  only the archive/signature metadata changed.
+
 ## v1.5 decisions
 
 - Removable roots are derived from public APIs, never guessed from raw
@@ -17,6 +27,10 @@ sessions.
 - Settings keeps All-files (direct) access and the SAF grant as separate rows;
   together they show direct, SAF, or not-granted removable state.
 - Root tree URIs are still rejected; users select a subfolder such as `Sojourner`.
+- Conflict dialogs put their explanation in a custom title and keep `setItems()`
+  message-free: Android's `AlertController` only attaches the item list when no
+  message is set. Back/outside now dismisses as Cancel instead of leaving a
+  non-cancelable dialog with no visible choices.
 - `FilesPage.protectedPath()` keeps `/storage` and `/storage/emulated` as a
   deny-list guard, so the audit checks for hardcoded volume UUID literals and
   raw `new File("/storage")` scans instead of any `/storage/` text.

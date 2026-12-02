@@ -40,11 +40,11 @@ case "$MODE" in
       file "$path"
     done
 
-    contains next-version.properties 'versionCode=9'
-    contains next-version.properties 'versionName=1.5.0'
+    contains next-version.properties 'versionCode=10'
+    contains next-version.properties 'versionName=1.5.1'
     contains android/app/src/main/AndroidManifest.xml 'package="com.aetherix.explorer"'
-    contains android/app/src/main/AndroidManifest.xml 'android:versionCode="9"'
-    contains android/app/src/main/AndroidManifest.xml 'android:versionName="1.5.0"'
+    contains android/app/src/main/AndroidManifest.xml 'android:versionCode="10"'
+    contains android/app/src/main/AndroidManifest.xml 'android:versionName="1.5.1"'
     contains android/app/src/main/AndroidManifest.xml 'android:minSdkVersion="26"'
     contains android/app/src/main/AndroidManifest.xml 'android:targetSdkVersion="35"'
     contains android/app/src/main/AndroidManifest.xml 'android.permission.MANAGE_EXTERNAL_STORAGE'
@@ -276,10 +276,10 @@ case "$MODE" in
     [ -f "$RELEASE/Aetherix-Explorer-v1.1.0+2-source.tar.gz" ] || fail "missing v1.1 source archive"
     ;;
   v12)
-    contains next-version.properties 'versionCode=9'
-    contains next-version.properties 'versionName=1.5.0'
-    contains android/app/src/main/AndroidManifest.xml 'android:versionCode="9"'
-    contains android/app/src/main/AndroidManifest.xml 'android:versionName="1.5.0"'
+    contains next-version.properties 'versionCode=10'
+    contains next-version.properties 'versionName=1.5.1'
+    contains android/app/src/main/AndroidManifest.xml 'android:versionCode="10"'
+    contains android/app/src/main/AndroidManifest.xml 'android:versionName="1.5.1"'
     for path in \
       android/app/src/main/java/com/aetherix/explorer/ExplorerState.java \
       android/app/src/main/java/com/aetherix/explorer/ClipboardStore.java \
@@ -359,10 +359,10 @@ case "$MODE" in
     contains android/app/src/main/java/com/aetherix/explorer/MainActivity.java 'ExplorerState.showSettings = false'
     ;;
   v122)
-    contains next-version.properties 'versionCode=9'
-    contains next-version.properties 'versionName=1.5.0'
-    contains android/app/src/main/AndroidManifest.xml 'android:versionCode="9"'
-    contains android/app/src/main/AndroidManifest.xml 'android:versionName="1.5.0"'
+    contains next-version.properties 'versionCode=10'
+    contains next-version.properties 'versionName=1.5.1'
+    contains android/app/src/main/AndroidManifest.xml 'android:versionCode="10"'
+    contains android/app/src/main/AndroidManifest.xml 'android:versionName="1.5.1"'
     for symbol in \
       'fullScroll(View.FOCUS_RIGHT)' \
       'ActivityNotFoundException' \
@@ -387,8 +387,8 @@ case "$MODE" in
     [ -f "$RELEASE/Aetherix-Explorer-v1.2.3+6-source.tar.gz" ] || fail "missing v1.2.2 source"
     ;;
   v141)
-    contains next-version.properties 'versionCode=9'
-    contains next-version.properties 'versionName=1.5.0'
+    contains next-version.properties 'versionCode=10'
+    contains next-version.properties 'versionName=1.5.1'
     for symbol in 'isRootTree(' 'Choose a folder inside' 'not the card root' 'SingleStreamArchive' 'deleteOnClose' 'Overwrite' 'Skip'; do
       grep -R -l -- "$symbol" /root/Aetherix-Explorer/android/app/src/main/java >/dev/null 2>&1 || fail "missing symbol $symbol"
     done
@@ -414,10 +414,10 @@ case "$MODE" in
     done
     ;;
   v123)
-    contains next-version.properties 'versionCode=9'
-    contains next-version.properties 'versionName=1.5.0'
-    contains android/app/src/main/AndroidManifest.xml 'android:versionCode="9"'
-    contains android/app/src/main/AndroidManifest.xml 'android:versionName="1.5.0"'
+    contains next-version.properties 'versionCode=10'
+    contains next-version.properties 'versionName=1.5.1'
+    contains android/app/src/main/AndroidManifest.xml 'android:versionCode="10"'
+    contains android/app/src/main/AndroidManifest.xml 'android:versionName="1.5.1"'
     for symbol in \
       'sort_mode' \
       'setSingleChoiceItems' \
@@ -442,8 +442,8 @@ case "$MODE" in
     [ -f "$RELEASE/Aetherix-Explorer-v1.2.3+6-source.tar.gz" ] || fail "missing v1.2.3 source"
     ;;
   v14-data)
-    contains next-version.properties 'versionCode=9'
-    contains next-version.properties 'versionName=1.5.0'
+    contains next-version.properties 'versionCode=10'
+    contains next-version.properties 'versionName=1.5.1'
     for path in libs/LICENSES.md libs/zip4j-2.11.6.jar libs/commons-compress-1.28.0.jar libs/commons-io-2.20.0.jar libs/commons-codec-1.19.0.jar libs/commons-lang3-3.18.0.jar libs/xz-1.10.jar libs/junrar-7.5.5.jar; do
       file "$path"
     done
@@ -467,10 +467,10 @@ case "$MODE" in
     grep -R -l -- 'SDCard' /root/Aetherix-Explorer/android/app/src/main/java >/dev/null 2>&1 || fail 'missing SDCard'
     ;;
   v14)
-    contains next-version.properties 'versionCode=9'
-    contains next-version.properties 'versionName=1.5.0'
-    contains android/app/src/main/AndroidManifest.xml 'android:versionCode="9"'
-    contains android/app/src/main/AndroidManifest.xml 'android:versionName="1.5.0"'
+    contains next-version.properties 'versionCode=10'
+    contains next-version.properties 'versionName=1.5.1'
+    contains android/app/src/main/AndroidManifest.xml 'android:versionCode="10"'
+    contains android/app/src/main/AndroidManifest.xml 'android:versionName="1.5.1"'
     for path in \
       libs/LICENSES.md \
       libs/zip4j-2.11.6.jar \
@@ -505,8 +505,8 @@ case "$MODE" in
     [ -f "$RELEASE/Aetherix-Explorer-v1.4.0+7-source.tar.gz" ] || fail 'missing v1.4 source'
     ;;
   v15)
-    contains next-version.properties 'versionCode=9'
-    contains next-version.properties 'versionName=1.5.0'
+    contains next-version.properties 'versionCode=10'
+    contains next-version.properties 'versionName=1.5.1'
     for symbol in 'getExternalFilesDirs' 'getStorageVolumes' 'createOpenDocumentTreeIntent' 'RemovableStore'; do
       grep -R -l -- "$symbol" /root/Aetherix-Explorer/android/app/src/main/java >/dev/null 2>&1 || fail "missing symbol $symbol"
     done
@@ -520,8 +520,35 @@ case "$MODE" in
     [ -f "$RELEASE/Aetherix-Explorer-v1.5.0+9.apk" ] || fail 'missing v1.5 APK'
     [ -f "$RELEASE/Aetherix-Explorer-v1.5.0+9-source.tar.gz" ] || fail 'missing v1.5 source'
     ;;
+  v151)
+    contains next-version.properties 'versionCode=10'
+    contains next-version.properties 'versionName=1.5.1'
+    contains android/app/src/main/AndroidManifest.xml 'android:versionCode="10"'
+    contains android/app/src/main/AndroidManifest.xml 'android:versionName="1.5.1"'
+    grep -R -l -- 'dialogTitle(' /root/Aetherix-Explorer/android/app/src/main/java >/dev/null 2>&1 \
+      || fail 'missing dialogTitle'
+    RELEASE="/sdcard/Download/Aetherix-Explorer/releases/v1.5.1+10"
+    [ -f "$RELEASE/Aetherix-Explorer-v1.5.1+10.apk" ] || fail 'missing v1.5.1 APK'
+    [ -f "$RELEASE/Aetherix-Explorer-v1.5.1+10-source.tar.gz" ] || fail 'missing v1.5.1 source'
+    ;;
+  dialogs)
+    if ! python3 - "$ROOT/android/app/src/main/java/com/aetherix/explorer/FilesPage.java" <<'PY'
+import sys
+
+source = open(sys.argv[1], encoding='utf-8').read()
+bad = 0
+for part in source.split('new AlertDialog.Builder(')[1:]:
+    block = part.split('.show();', 1)[0].split('.create();', 1)[0]
+    if 'setMessage(' in block and ('setItems(' in block or 'setSingleChoiceItems(' in block):
+        bad += 1
+if bad:
+    print('dialogs combining setMessage with items: %d' % bad)
+    sys.exit(1)
+PY
+    then fail 'dialog mixes setMessage with setItems'; fi
+    ;;
   final)
-    for child in scaffold ui files shell java trash view minors v12 v122 v123 v14 v141 v15; do
+    for child in scaffold ui files shell java trash view minors v12 v122 v123 v14 v141 v15 v151 dialogs; do
       if ! sh "$0" "$child" >/dev/null 2>&1; then fail "child audit $child failed"; fi
     done
     file docs/MANUAL_TEST_CHECKLIST.md
@@ -533,15 +560,15 @@ case "$MODE" in
       if grep -q 'ClipboardManager' "$source"; then fail "ClipboardManager in $(basename "$source")"; fi
     done
     for path in README.md CHANGELOG.md VERSIONS.md; do
-      contains "$path" '1.5.0+9'
+      contains "$path" '1.5.1+10'
     done
-    for symbol in 'Sojourner' 'com.aetherix.explorer' 'MANAGE_EXTERNAL_STORAGE' 'v1.5.0+9'; do
+    for symbol in 'Sojourner' 'com.aetherix.explorer' 'MANAGE_EXTERNAL_STORAGE' 'v1.5.1+10'; do
       contains README.md "$symbol"
     done
-    RELEASE="/sdcard/Download/Aetherix-Explorer/releases/v1.5.0+9"
+    RELEASE="/sdcard/Download/Aetherix-Explorer/releases/v1.5.1+10"
     for artifact in \
-      Aetherix-Explorer-v1.5.0+9.apk \
-      Aetherix-Explorer-v1.5.0+9-source.tar.gz \
+      Aetherix-Explorer-v1.5.1+10.apk \
+      Aetherix-Explorer-v1.5.1+10-source.tar.gz \
       INSTALL.txt \
       SHA256SUMS
     do

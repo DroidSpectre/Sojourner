@@ -3,7 +3,7 @@
 A standalone, local-only Android file explorer.
 
 Package: `com.aetherix.explorer`  
-Version: `1.5.0` (`versionCode=9`, release `v1.5.0+9`)
+Version: `1.5.1` (`versionCode=10`, release `v1.5.1+10`)
 
 Sojourner is a focused file manager for this device. It was ported from the
 stable LatchKey file explorer and keeps the single-pane layout, local locations,
@@ -86,10 +86,10 @@ or unwritable index blocks all Trash operations.
 Release directory:
 
 ```text
-/sdcard/Download/Aetherix-Explorer/releases/v1.5.0+9/
+/sdcard/Download/Aetherix-Explorer/releases/v1.5.1+10/
 ```
 
-1. Tap `Aetherix-Explorer-v1.5.0+9.apk` and allow install from this source.
+1. Tap `Aetherix-Explorer-v1.5.1+10.apk` and allow install from this source.
 2. Open Sojourner.
 3. Tap **Grant file access**.
 4. On Android 11+, enable **Allow access to manage all files**. On older
@@ -118,7 +118,7 @@ archive excludes the debug keystore.
 
 ```sh
 bash tests/audit-port.sh final
-(cd /sdcard/Download/Aetherix-Explorer/releases/v1.5.0+9 && sha256sum -c SHA256SUMS)
+(cd /sdcard/Download/Aetherix-Explorer/releases/v1.5.1+10 && sha256sum -c SHA256SUMS)
 ```
 
 ## Documentation

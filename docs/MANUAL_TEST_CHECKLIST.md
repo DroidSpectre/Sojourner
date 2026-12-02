@@ -1,6 +1,6 @@
 # Sojourner manual test checklist
 
-Use this on the installed `v1.5.0+9` APK.
+Use this on the installed `v1.5.1+10` APK.
 
 ## Access
 
@@ -73,6 +73,8 @@ Use this on the installed `v1.5.0+9` APK.
 - [ ] Copy a folder recursively; nested folders and files arrive.
 - [ ] Paste where the name exists offers `Rename`, `Replace`, `Skip`, and
       `Cancel`, with no default destructive button.
+- [ ] The conflict dialog shows all four choices and its Back/outside-tap Cancel
+      does not leave the app stuck.
 
 ## Delete, Trash, and permanent delete
 
@@ -96,7 +98,7 @@ Use this on the installed `v1.5.0+9` APK.
 
 ## Release artifacts
 
-- [ ] `v1.5.0+9` release directory contains APK, source archive, `INSTALL.txt`,
+- [ ] `v1.5.1+10` release directory contains APK, source archive, `INSTALL.txt`,
       and `SHA256SUMS`.
 - [ ] `sha256sum -c SHA256SUMS` passes.
 - [ ] `v1.0.0+1` release directory is unchanged.
