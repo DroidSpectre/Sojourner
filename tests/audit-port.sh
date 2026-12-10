@@ -38,11 +38,11 @@ case "$MODE" in
       file "$path"
     done
 
-    contains next-version.properties 'versionCode=12'
-    contains next-version.properties 'versionName=1.7.0'
+    contains next-version.properties 'versionCode=13'
+    contains next-version.properties 'versionName=1.7.1'
     contains android/app/src/main/AndroidManifest.xml 'package="com.aetherix.explorer"'
-    contains android/app/src/main/AndroidManifest.xml 'android:versionCode="12"'
-    contains android/app/src/main/AndroidManifest.xml 'android:versionName="1.7.0"'
+    contains android/app/src/main/AndroidManifest.xml 'android:versionCode="13"'
+    contains android/app/src/main/AndroidManifest.xml 'android:versionName="1.7.1"'
     contains android/app/src/main/AndroidManifest.xml 'android:minSdkVersion="26"'
     contains android/app/src/main/AndroidManifest.xml 'android:targetSdkVersion="35"'
     contains android/app/src/main/AndroidManifest.xml 'android.permission.MANAGE_EXTERNAL_STORAGE'
@@ -274,10 +274,10 @@ case "$MODE" in
     [ -f "$RELEASE/Aetherix-Explorer-v1.1.0+2-source.tar.gz" ] || fail "missing v1.1 source archive"
     ;;
   v12)
-    contains next-version.properties 'versionCode=12'
-    contains next-version.properties 'versionName=1.7.0'
-    contains android/app/src/main/AndroidManifest.xml 'android:versionCode="12"'
-    contains android/app/src/main/AndroidManifest.xml 'android:versionName="1.7.0"'
+    contains next-version.properties 'versionCode=13'
+    contains next-version.properties 'versionName=1.7.1'
+    contains android/app/src/main/AndroidManifest.xml 'android:versionCode="13"'
+    contains android/app/src/main/AndroidManifest.xml 'android:versionName="1.7.1"'
     for path in \
       android/app/src/main/java/com/aetherix/explorer/ExplorerState.java \
       android/app/src/main/java/com/aetherix/explorer/ClipboardStore.java \
@@ -324,7 +324,7 @@ case "$MODE" in
       contains android/app/src/main/java/com/aetherix/explorer/FilesPage.java "$symbol"
     done
     absent android/app/src/main/java/com/aetherix/explorer/FilesPage.java 'hiddenButton'
-    for source in /root/Aetherix-Explorer/android/app/src/main/java/com/aetherix/explorer/*.java; do
+    for source in "$ROOT"/android/app/src/main/java/com/aetherix/explorer/*.java; do
       if [ "$(basename "$source")" = 'FilesPage.java' ]; then continue; fi
       if grep -q 'ClipboardManager' "$source"; then fail "ClipboardManager found in $(basename "$source")"; fi
     done
@@ -357,10 +357,10 @@ case "$MODE" in
     contains android/app/src/main/java/com/aetherix/explorer/MainActivity.java 'ExplorerState.showSettings = false'
     ;;
   v122)
-    contains next-version.properties 'versionCode=12'
-    contains next-version.properties 'versionName=1.7.0'
-    contains android/app/src/main/AndroidManifest.xml 'android:versionCode="12"'
-    contains android/app/src/main/AndroidManifest.xml 'android:versionName="1.7.0"'
+    contains next-version.properties 'versionCode=13'
+    contains next-version.properties 'versionName=1.7.1'
+    contains android/app/src/main/AndroidManifest.xml 'android:versionCode="13"'
+    contains android/app/src/main/AndroidManifest.xml 'android:versionName="1.7.1"'
     for symbol in \
       'fullScroll(View.FOCUS_RIGHT)' \
       'ActivityNotFoundException' \
@@ -375,7 +375,7 @@ case "$MODE" in
       contains android/app/src/main/java/com/aetherix/explorer/FilesPage.java "$symbol"
     done
     absent android/app/src/main/java/com/aetherix/explorer/FilesPage.java 'resolveActivity'
-    for source in /root/Aetherix-Explorer/android/app/src/main/java/com/aetherix/explorer/*.java; do
+    for source in "$ROOT"/android/app/src/main/java/com/aetherix/explorer/*.java; do
       if [ "$(basename "$source")" = 'FilesPage.java' ]; then continue; fi
       if grep -q 'ClipboardManager' "$source"; then fail "ClipboardManager in $(basename "$source")"; fi
     done
@@ -385,10 +385,10 @@ case "$MODE" in
     [ -f "$RELEASE/Aetherix-Explorer-v1.2.3+6-source.tar.gz" ] || fail "missing v1.2.2 source"
     ;;
   v141)
-    contains next-version.properties 'versionCode=12'
-    contains next-version.properties 'versionName=1.7.0'
+    contains next-version.properties 'versionCode=13'
+    contains next-version.properties 'versionName=1.7.1'
     for symbol in 'isRootTree(' 'Choose a folder inside' 'not the card root' 'SingleStreamArchive' 'deleteOnClose' 'Overwrite' 'Skip'; do
-      grep -R -l -- "$symbol" /root/Aetherix-Explorer/android/app/src/main/java >/dev/null 2>&1 || fail "missing symbol $symbol"
+      grep -R -l -- "$symbol" "$ROOT"/android/app/src/main/java >/dev/null 2>&1 || fail "missing symbol $symbol"
     done
     RELEASE="/sdcard/Download/Aetherix-Explorer/releases/v1.4.1+8"
     [ -f "$RELEASE/Aetherix-Explorer-v1.4.1+8.apk" ] || fail 'missing v1.4.1 APK'
@@ -404,7 +404,7 @@ case "$MODE" in
       if [ "$symbol" = 'junrar' ]; then
         contains libs/LICENSES.md "$symbol"
       else
-        grep -R -l -- "$symbol" /root/Aetherix-Explorer/android/app/src/main/java >/dev/null 2>&1 || fail "missing symbol $symbol"
+        grep -R -l -- "$symbol" "$ROOT"/android/app/src/main/java >/dev/null 2>&1 || fail "missing symbol $symbol"
       fi
     done
     for path in tests/ArchiveSmokeTest.java libs/zip4j-2.11.6.jar libs/commons-compress-1.28.0.jar libs/junrar-7.5.5.jar; do
@@ -412,10 +412,10 @@ case "$MODE" in
     done
     ;;
   v123)
-    contains next-version.properties 'versionCode=12'
-    contains next-version.properties 'versionName=1.7.0'
-    contains android/app/src/main/AndroidManifest.xml 'android:versionCode="12"'
-    contains android/app/src/main/AndroidManifest.xml 'android:versionName="1.7.0"'
+    contains next-version.properties 'versionCode=13'
+    contains next-version.properties 'versionName=1.7.1'
+    contains android/app/src/main/AndroidManifest.xml 'android:versionCode="13"'
+    contains android/app/src/main/AndroidManifest.xml 'android:versionName="1.7.1"'
     for symbol in \
       'sort_mode' \
       'setSingleChoiceItems' \
@@ -440,16 +440,16 @@ case "$MODE" in
     [ -f "$RELEASE/Aetherix-Explorer-v1.2.3+6-source.tar.gz" ] || fail "missing v1.2.3 source"
     ;;
   v14-data)
-    contains next-version.properties 'versionCode=12'
-    contains next-version.properties 'versionName=1.7.0'
+    contains next-version.properties 'versionCode=13'
+    contains next-version.properties 'versionName=1.7.1'
     for path in libs/LICENSES.md libs/zip4j-2.11.6.jar libs/commons-compress-1.28.0.jar libs/commons-io-2.20.0.jar libs/commons-codec-1.19.0.jar libs/commons-lang3-3.18.0.jar libs/xz-1.10.jar libs/junrar-7.5.5.jar; do
       file "$path"
     done
     for symbol in 'LocalDataStore' 'toDataItems(' 'DataRegistry.backendFor('; do
-      grep -R -l -- "$symbol" /root/Aetherix-Explorer/android/app/src/main/java >/dev/null 2>&1 || fail "missing symbol $symbol"
+      grep -R -l -- "$symbol" "$ROOT"/android/app/src/main/java >/dev/null 2>&1 || fail "missing symbol $symbol"
     done
     absent android/app/src/main/java/com/aetherix/explorer/FilesPage.java 'new RandomAccessFile(selected'
-    if find /root/Aetherix-Explorer -type f -name '*.so' | grep -q .; then fail 'native .so found'; fi
+    if find "$ROOT" -type f -name '*.so' | grep -q .; then fail 'native .so found'; fi
     ;;
   v14-select)
     for symbol in 'selectedIds' 'selectionMode' 'onLongItemClick' 'Select all' 'Archive selected' 'selectedIds.clear()'; do
@@ -459,16 +459,16 @@ case "$MODE" in
     ;;
   v14-saf)
     for symbol in 'ACTION_OPEN_DOCUMENT_TREE' 'FLAG_GRANT_PERSISTABLE_URI_PERMISSION' 'getPersistedUriPermissions' 'saf_tree_uri' 'SafDataStore'; do
-      grep -R -l -- "$symbol" /root/Aetherix-Explorer/android/app/src/main/java >/dev/null 2>&1 || fail "missing symbol $symbol"
+      grep -R -l -- "$symbol" "$ROOT"/android/app/src/main/java >/dev/null 2>&1 || fail "missing symbol $symbol"
     done
     absent android/app/src/main/java/com/aetherix/explorer/FilesPage.java 'removableStorage()'
-    grep -R -l -- 'SDCard' /root/Aetherix-Explorer/android/app/src/main/java >/dev/null 2>&1 || fail 'missing SDCard'
+    grep -R -l -- 'SDCard' "$ROOT"/android/app/src/main/java >/dev/null 2>&1 || fail 'missing SDCard'
     ;;
   v14)
-    contains next-version.properties 'versionCode=12'
-    contains next-version.properties 'versionName=1.7.0'
-    contains android/app/src/main/AndroidManifest.xml 'android:versionCode="12"'
-    contains android/app/src/main/AndroidManifest.xml 'android:versionName="1.7.0"'
+    contains next-version.properties 'versionCode=13'
+    contains next-version.properties 'versionName=1.7.1'
+    contains android/app/src/main/AndroidManifest.xml 'android:versionCode="13"'
+    contains android/app/src/main/AndroidManifest.xml 'android:versionName="1.7.1"'
     for path in \
       libs/LICENSES.md \
       libs/zip4j-2.11.6.jar \
@@ -490,26 +490,26 @@ case "$MODE" in
       'ArchiveHandle' \
       'ArchiveCreator'
     do
-      grep -R -l -- "$symbol" /root/Aetherix-Explorer/android/app/src/main/java >/dev/null 2>&1 || fail "missing symbol $symbol"
+      grep -R -l -- "$symbol" "$ROOT"/android/app/src/main/java >/dev/null 2>&1 || fail "missing symbol $symbol"
     done
     contains libs/LICENSES.md 'junrar'
     for symbol in 'LocalDataStore' 'toDataItems(' 'DataRegistry.backendFor('; do
-      grep -R -l -- "$symbol" /root/Aetherix-Explorer/android/app/src/main/java >/dev/null 2>&1 || fail "missing symbol $symbol"
+      grep -R -l -- "$symbol" "$ROOT"/android/app/src/main/java >/dev/null 2>&1 || fail "missing symbol $symbol"
     done
     absent android/app/src/main/java/com/aetherix/explorer/FilesPage.java 'new RandomAccessFile(selected'
-    if find /root/Aetherix-Explorer -type f -name '*.so' | grep -q .; then fail 'native .so found'; fi
+    if find "$ROOT" -type f -name '*.so' | grep -q .; then fail 'native .so found'; fi
     RELEASE="/sdcard/Download/Aetherix-Explorer/releases/v1.4.0+7"
     [ -f "$RELEASE/Aetherix-Explorer-v1.4.0+7.apk" ] || fail 'missing v1.4 APK'
     [ -f "$RELEASE/Aetherix-Explorer-v1.4.0+7-source.tar.gz" ] || fail 'missing v1.4 source'
     ;;
   v15)
-    contains next-version.properties 'versionCode=12'
-    contains next-version.properties 'versionName=1.7.0'
+    contains next-version.properties 'versionCode=13'
+    contains next-version.properties 'versionName=1.7.1'
     for symbol in 'getExternalFilesDirs' 'getStorageVolumes' 'createOpenDocumentTreeIntent' 'RemovableStore'; do
-      grep -R -l -- "$symbol" /root/Aetherix-Explorer/android/app/src/main/java >/dev/null 2>&1 || fail "missing symbol $symbol"
+      grep -R -l -- "$symbol" "$ROOT"/android/app/src/main/java >/dev/null 2>&1 || fail "missing symbol $symbol"
     done
     absent android/app/src/main/java/com/aetherix/explorer/FilesPage.java 'new File("/storage")'
-    for source in /root/Aetherix-Explorer/android/app/src/main/java/com/aetherix/explorer/*.java; do
+    for source in "$ROOT"/android/app/src/main/java/com/aetherix/explorer/*.java; do
       if grep -Eq '/storage/[A-Za-z0-9]{4}-[A-Za-z0-9]{4}' "$source"; then
         fail "hardcoded removable volume path in $(basename "$source")"
       fi
@@ -519,21 +519,21 @@ case "$MODE" in
     [ -f "$RELEASE/Aetherix-Explorer-v1.5.0+9-source.tar.gz" ] || fail 'missing v1.5 source'
     ;;
   v151)
-    contains next-version.properties 'versionCode=12'
-    contains next-version.properties 'versionName=1.7.0'
-    contains android/app/src/main/AndroidManifest.xml 'android:versionCode="12"'
-    contains android/app/src/main/AndroidManifest.xml 'android:versionName="1.7.0"'
-    grep -R -l -- 'dialogTitle(' /root/Aetherix-Explorer/android/app/src/main/java >/dev/null 2>&1 \
+    contains next-version.properties 'versionCode=13'
+    contains next-version.properties 'versionName=1.7.1'
+    contains android/app/src/main/AndroidManifest.xml 'android:versionCode="13"'
+    contains android/app/src/main/AndroidManifest.xml 'android:versionName="1.7.1"'
+    grep -R -l -- 'dialogTitle(' "$ROOT"/android/app/src/main/java >/dev/null 2>&1 \
       || fail 'missing dialogTitle'
     RELEASE="/sdcard/Download/Aetherix-Explorer/releases/v1.5.1+10"
     [ -f "$RELEASE/Aetherix-Explorer-v1.5.1+10.apk" ] || fail 'missing v1.5.1 APK'
     [ -f "$RELEASE/Aetherix-Explorer-v1.5.1+10-source.tar.gz" ] || fail 'missing v1.5.1 source'
     ;;
   v160)
-    contains next-version.properties 'versionCode=12'
-    contains next-version.properties 'versionName=1.7.0'
-    contains android/app/src/main/AndroidManifest.xml 'android:versionCode="12"'
-    contains android/app/src/main/AndroidManifest.xml 'android:versionName="1.7.0"'
+    contains next-version.properties 'versionCode=13'
+    contains next-version.properties 'versionName=1.7.1'
+    contains android/app/src/main/AndroidManifest.xml 'android:versionCode="13"'
+    contains android/app/src/main/AndroidManifest.xml 'android:versionName="1.7.1"'
     for symbol in \
       'current = location.copy();' \
       'current.path = location.defaultPath;' \
@@ -559,10 +559,10 @@ PY
     [ -f "$RELEASE/Aetherix-Explorer-v1.6.0+11-source.tar.gz" ] || fail 'missing v1.6.0 source'
     ;;
   v170)
-    contains next-version.properties 'versionCode=12'
-    contains next-version.properties 'versionName=1.7.0'
-    contains android/app/src/main/AndroidManifest.xml 'android:versionCode="12"'
-    contains android/app/src/main/AndroidManifest.xml 'android:versionName="1.7.0"'
+    contains next-version.properties 'versionCode=13'
+    contains next-version.properties 'versionName=1.7.1'
+    contains android/app/src/main/AndroidManifest.xml 'android:versionCode="13"'
+    contains android/app/src/main/AndroidManifest.xml 'android:versionName="1.7.1"'
     for symbol in \
       'private String deviceTrashRoot()' \
       'private void collectDeviceTrash(' \
@@ -572,9 +572,9 @@ PY
     do
       contains android/app/src/main/java/com/aetherix/explorer/FilesPage.java "$symbol"
     done
-    RELEASE="/sdcard/Download/Aetherix-Explorer/releases/v1.7.0+12"
-    [ -f "$RELEASE/Aetherix-Explorer-v1.7.0+12.apk" ] || fail 'missing v1.7.0 APK'
-    [ -f "$RELEASE/Aetherix-Explorer-v1.7.0+12-source.tar.gz" ] || fail 'missing v1.7.0 source'
+    RELEASE="/sdcard/Download/Aetherix-Explorer/releases/v1.7.1+13"
+    [ -f "$RELEASE/Aetherix-Explorer-v1.7.1+13.apk" ] || fail 'missing v1.7.0 APK'
+    [ -f "$RELEASE/Aetherix-Explorer-v1.7.1+13-source.tar.gz" ] || fail 'missing v1.7.0 source'
     ;;
   dialogs)
     if ! python3 - "$ROOT/android/app/src/main/java/com/aetherix/explorer/FilesPage.java" <<'PY'
@@ -600,20 +600,20 @@ PY
     for symbol in 'API 26' 'unlistable' 'Rename' 'recursive' 'CHUNK' 'Theme' 'Grid' 'Activity log'; do
       contains docs/MANUAL_TEST_CHECKLIST.md "$symbol"
     done
-    for source in /root/Aetherix-Explorer/android/app/src/main/java/com/aetherix/explorer/*.java; do
+    for source in "$ROOT"/android/app/src/main/java/com/aetherix/explorer/*.java; do
       if [ "$(basename "$source")" = 'FilesPage.java' ]; then continue; fi
       if grep -q 'ClipboardManager' "$source"; then fail "ClipboardManager in $(basename "$source")"; fi
     done
     for path in README.md CHANGELOG.md VERSIONS.md; do
-      contains "$path" '1.7.0+12'
+      contains "$path" '1.7.1+13'
     done
-    for symbol in 'Sojourner' 'com.aetherix.explorer' 'MANAGE_EXTERNAL_STORAGE' 'v1.7.0+12'; do
+    for symbol in 'Sojourner' 'com.aetherix.explorer' 'MANAGE_EXTERNAL_STORAGE' 'v1.7.1+13'; do
       contains README.md "$symbol"
     done
-    RELEASE="/sdcard/Download/Aetherix-Explorer/releases/v1.7.0+12"
+    RELEASE="/sdcard/Download/Aetherix-Explorer/releases/v1.7.1+13"
     for artifact in \
-      Aetherix-Explorer-v1.7.0+12.apk \
-      Aetherix-Explorer-v1.7.0+12-source.tar.gz \
+      Aetherix-Explorer-v1.7.1+13.apk \
+      Aetherix-Explorer-v1.7.1+13-source.tar.gz \
       INSTALL.txt \
       SHA256SUMS
     do

@@ -101,7 +101,7 @@ sha256sum "$APK"
 SOURCE="$OUT/Aetherix-Explorer-${TAG}-source.tar.gz"
 tar -czf "$SOURCE" \
   --exclude='./build' --exclude='./.superpowers' --exclude='./.git' \
-  --exclude='*.apk' --exclude='*.keystore' \
+  --exclude='*.apk' --exclude='*.keystore' --exclude='./tools' \
   -C "$ROOT" .
 echo "Source: $SOURCE"
 sha256sum "$SOURCE"

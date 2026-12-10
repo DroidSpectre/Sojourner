@@ -1,3 +1,7 @@
+## v1.7.1+13 — rebuild with LICENSE/NOTICE + GitHub README
+
+Apache-2.0 licensing pack, hardened `.gitignore`, SDK tools untracked. No feature change vs v1.7.0+12.
+
 # Changelog
 
 ## v1.7.0+12 — 2026-12-02

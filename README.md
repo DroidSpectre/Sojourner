@@ -7,12 +7,12 @@ stable LatchKey file explorer and keeps the single-pane layout, local locations,
 breadcrumbs, selection, copy/paste, folder operations, and confirmation dialogs.
 It has no LAN, Bluetooth, pairing, HTTP server, or cloud features.
 
-![Version](https://img.shields.io/badge/version-1.7.0%2B12-blue) ![License](https://img.shields.io/badge/license-Apache--2.0-green)
+![Version](https://img.shields.io/badge/version-1.7.1%2B13-blue) ![License](https://img.shields.io/badge/license-Apache--2.0-green)
 
-> **Current release:** [`v1.7.0+12`](https://github.com/DroidSpectre/Sojourner/releases/tag/v1.7.0%2B12)
-> — download `Aetherix-Explorer-v1.7.0+12.apk` from Releases, verify with `SHA256SUMS`, then follow [Install](#install).
+> **Current release:** [`v1.7.1+13`](https://github.com/DroidSpectre/Sojourner/releases/tag/v1.7.1%2B13)
+> — download `Aetherix-Explorer-v1.7.1+13.apk` from Releases, verify with `SHA256SUMS`, then follow [Install](#install).
 
-Package: `com.aetherix.explorer` · Version: `1.7.0` (`versionCode=12`)
+Package: `com.aetherix.explorer` · Version: `1.7.1` (`versionCode=13`)
 
 ## Why use it
 
@@ -23,8 +23,8 @@ Package: `com.aetherix.explorer` · Version: `1.7.0` (`versionCode=12`)
 
 ## Status
 
-- Version: **1.7.0** (`versionCode=12`)
-- Download: GitHub Release `v1.7.0+12` — `Aetherix-Explorer-v1.7.0+12.apk` (SHA-256 `3e15ac6fd359b110d070f0eeb68dc8bd8d26dc17298afef503f85bd6a0e5f7ae`) and `Aetherix-Explorer-v1.7.0+12-source.tar.gz`
+- Version: **1.7.1** (`versionCode=13`)
+- Download: GitHub Release `v1.7.1+13` — `Aetherix-Explorer-v1.7.1+13.apk` (SHA-256 `4c2f9e21a029d8d45c970af4cdbb3eafe706f4801b90c520865613a468ef2bed`) and `Aetherix-Explorer-v1.7.1+13-source.tar.gz`
 - Verified with `sha256sum -c SHA256SUMS` and `bash tests/audit-port.sh final`; APK signed with the local debug key.
 - Developed on Samsung devices (Android 16); any Android 8+ (API 26+) device should work.
 - Versioning: `versionCode` never repeats; earlier release directories are immutable. See [`VERSIONS.md`](VERSIONS.md).
@@ -62,7 +62,7 @@ Indexed by `index.tsv` (records original path). Flow: `Delete → confirm → mo
 
 ## Install
 
-1. Download `Aetherix-Explorer-v1.7.0+12.apk` from the [v1.7.0+12 Release](https://github.com/DroidSpectre/Sojourner/releases/tag/v1.7.0%2B12) and verify:
+1. Download `Aetherix-Explorer-v1.7.1+13.apk` from the [v1.7.1+13 Release](https://github.com/DroidSpectre/Sojourner/releases/tag/v1.7.1%2B13) and verify:
 
    ```sh
    sha256sum -c SHA256SUMS
