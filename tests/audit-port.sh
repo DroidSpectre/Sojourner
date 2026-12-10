@@ -33,9 +33,7 @@ case "$MODE" in
       android/app/src/main/res/values/themes.xml \
       android/app/src/main/res/drawable/ic_launcher_foreground.xml \
       scripts/build-apk-nogradle.sh \
-      README.md \
-      tools/aapt2 \
-      tools/r8.jar
+      README.md
     do
       file "$path"
     done
