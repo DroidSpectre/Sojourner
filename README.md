@@ -2,10 +2,12 @@
 
 **A standalone, local-only Android file explorer.**
 
-Sojourner is a focused file manager for this device. It was ported from the
-stable LatchKey file explorer and keeps the single-pane layout, local locations,
-breadcrumbs, selection, copy/paste, folder operations, and confirmation dialogs.
-It has no LAN, Bluetooth, pairing, HTTP server, or cloud features.
+**For phone owners who want a simple file manager:** Sojourner is a
+standalone, local-only Android file explorer — no network, no account, no
+server. Browse your internal storage, SD cards and USB drives, copy/move/
+delete with confirmation, open archives, and recover deleted items from
+its own Trash. (It started life as the LatchKey file explorer, minus all
+the agent/network features — just the explorer.)
 
 ![Version](https://img.shields.io/badge/version-1.7.1%2B13-blue) ![License](https://img.shields.io/badge/license-Apache--2.0-green)
 
@@ -26,7 +28,7 @@ Package: `com.aetherix.explorer` · Version: `1.7.1` (`versionCode=13`)
 - Version: **1.7.1** (`versionCode=13`)
 - Download: GitHub Release `v1.7.1+13` — `Aetherix-Explorer-v1.7.1+13.apk` (SHA-256 `4c2f9e21a029d8d45c970af4cdbb3eafe706f4801b90c520865613a468ef2bed`) and `Aetherix-Explorer-v1.7.1+13-source.tar.gz`
 - Verified with `sha256sum -c SHA256SUMS` and `bash tests/audit-port.sh final`; APK signed with the local debug key.
-- Developed on Samsung devices (Android 16); any Android 8+ (API 26+) device should work.
+- Works on Android 8+ (API 26+); tested on current Samsung phones.
 - Versioning: `versionCode` never repeats; earlier release directories are immutable. See [`VERSIONS.md`](VERSIONS.md).
 
 Version bumps must update `next-version.properties` and `AndroidManifest.xml` together.
@@ -71,7 +73,7 @@ Indexed by `index.tsv` (records original path). Flow: `Delete → confirm → mo
 2. Copy the APK to the phone, tap it and allow installs from that source.
 3. Open Sojourner, tap **Grant file access**; on Android 11+ enable **Allow access to manage all files** (older: grant storage permissions). The explorer appears after access is granted.
 
-## Build
+## For developers: building from source
 
 No Gradle. From a checkout:
 
@@ -81,7 +83,7 @@ cd Sojourner
 bash scripts/build-apk-nogradle.sh
 ```
 
-For a development rebuild of the same version: `OVERWRITE_RELEASE=1 bash scripts/build-apk-nogradle.sh`.
+For a development rebuild of the same version: `OVERWRITE_RELEASE=1 bash scripts/build-apk-nogradle.sh` (see Developer notes below; end users don't need this).
 
 Toolchain (override via environment variables):
 
