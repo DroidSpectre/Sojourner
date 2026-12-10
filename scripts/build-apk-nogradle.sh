@@ -10,9 +10,9 @@ AAPT2="${AAPT2:-$ROOT/tools/aapt2}"
 R8JAR="${R8JAR:-$ROOT/tools/r8.jar}"
 ANDROID_JAR="${ANDROID_JAR:-/opt/android-sdk/platforms/android-35/android.jar}"
 LIB_DIR="$ROOT/libs"
-KS="$ROOT/aetherix-explorer.keystore"
-KS_PASS="aetherix"
-KS_ALIAS="aetherix"
+KS="${KS:-$ROOT/aetherix-explorer.keystore}"
+KS_PASS="${KS_PASS:-aetherix}"  # maintainer default; set your own via env, never commit a shared password
+KS_ALIAS="${KS_ALIAS:-aetherix}"
 
 [ -x "$AAPT2" ] || chmod +x "$AAPT2" 2>/dev/null || true
 [ -x "$AAPT2" ] || { echo "aapt2 not executable: $AAPT2" >&2; exit 1; }
